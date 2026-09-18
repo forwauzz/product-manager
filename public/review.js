@@ -108,7 +108,7 @@ function render() {
     } else {
       let blocks = c.blocks.map(b => renderBlock(b, false));
       if (c.figure && blocks.length) { const last = blocks.pop(); blocks.push('<div class="rv-fig">' + last + '<img src="' + visualSrc(c.figure) + '" alt=""></div>'); }
-      card = '<div class="rv-card article">' + menuBtn + commentBtn + '<div class="rv-scroll"><div class="rv-col"><div class="eyebrow" style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8a8a8a;margin-bottom:14px">' + esc(sec ? sec.title : "") + '</div><h1>' + esc(c.title) + '</h1><div class="rule"></div><div class="rv-body" data-card="' + esc(c.id) + '">' + blocks.join("") + (idx === N && cur.closing ? '<div class="rv-quote">' + inline(cur.closing) + "</div>" : "") + "</div>" + renderMine(c.id) + "</div></div>" + controls(N) + "</div>";
+      card = '<div class="rv-card article">' + menuBtn + commentBtn + '<div class="rv-scroll"><div class="rv-col' + (c.blocks.some(b => b.kind === "table" || b.kind === "columns") ? " wide" : "") + '"><div class="eyebrow" style="font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#8a8a8a;margin-bottom:14px">' + esc(sec ? sec.title : "") + '</div><h1>' + esc(c.title) + '</h1><div class="rule"></div><div class="rv-body" data-card="' + esc(c.id) + '">' + blocks.join("") + (idx === N && cur.closing ? '<div class="rv-quote">' + inline(cur.closing) + "</div>" : "") + "</div>" + renderMine(c.id) + "</div></div>" + controls(N) + "</div>";
     }
   }
   root.setAttribute("data-panel", panel ? "open" : "closed");

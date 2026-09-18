@@ -406,3 +406,11 @@ img { display:block; }
   .rv.has-editbar .rv-fbbtn { top:auto; }
   .rv-fbpanel { left:0; right:0; top:auto; bottom:0; width:auto; max-height:80dvh; border-radius:16px 16px 0 0; }
 }
+
+/* text pages: the column sits in the middle of the card at every width. Pages with tables get more room;
+   their paragraphs keep a comfortable reading length. Phones keep the full-width column. */
+.rv-col, .rv-col.wide { margin:0 auto; }
+.rv-col { width:min(768px, calc(100% - 120px)); }
+.rv-col.wide { width:min(1060px, calc(100% - 120px)); }
+.rv-col.wide .rv-block > p, .rv-col.wide .rv-block > .rv-quote, .rv-col.wide .rv-block > ul { max-width:768px; }
+@media (max-width:860px) { .rv-col, .rv-col.wide { width:auto; margin:0; } }
