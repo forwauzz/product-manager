@@ -452,3 +452,32 @@ button.zdecline:hover { border-color:var(--gold); }
 /* Ideas tab */
 .zideaspage .zideasall { max-width:820px; }
 .zideaspage .zsaved { margin:0 0 14px; }
+
+/* Main pains on Today */
+.zpains { display:flex; flex-direction:column; gap:16px; }
+.zpainpilot { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--mute); margin-top:4px; }
+.zpaingroup { border-top:1px solid var(--line); padding-top:14px; }
+.zpainwho { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+.zpainwho > div { flex:1; min-width:0; display:flex; flex-direction:column; }
+.zpainwho b { font-size:15.5px; } .zpainwho span { font-size:13px; color:var(--mute); }
+.zpainlist { margin:0; padding-left:22px; display:flex; flex-direction:column; gap:10px; }
+.zpainlist li::marker { color:var(--gold-t); font-weight:600; }
+.zpaintext { font-size:15.5px; font-weight:600; color:var(--ink); text-align:left; padding:0; background:none; border:0; cursor:pointer; }
+.zpaintext:hover { text-decoration:underline; text-decoration-color:var(--gold); }
+.zpainwords { display:block; font-size:13.5px; color:var(--mute); font-style:italic; margin-top:2px; }
+.zpainlinks { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+.zpainlink { display:inline-flex; align-items:center; gap:6px; max-width:100%; min-height:30px; padding:3px 10px; border-radius:999px; border:1px solid var(--line); background:var(--card); font-size:13px; color:var(--ink); text-align:left; cursor:pointer; }
+.zpainlink em { font-style:normal; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--gold-t); flex:none; }
+.zpainlink span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.zpainlink:hover { border-color:var(--gold); }
+.zpainlink .x { border:0; background:none; font-size:16px; color:var(--mute); padding:0 0 0 4px; cursor:pointer; }
+.zpainlinks.edit { margin:0 0 8px; }
+.zpainsrc { font-size:12.5px; color:var(--mute); margin:8px 0 0; }
+.zpainnone { border-top:1px solid var(--line); padding-top:12px; display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.zpainnone .lab { font-size:12px; letter-spacing:.06em; text-transform:uppercase; color:var(--mute); margin-right:4px; }
+.zpainask { display:inline-flex; align-items:center; gap:8px; text-align:left; min-height:36px; padding:3px 12px 3px 4px; border-radius:999px; border:1px dashed #d6cfbf; background:none; font-size:13.5px; color:var(--ink); cursor:pointer; }
+.zpainask:hover { border-color:var(--gold); }
+.zpainask .zav { width:26px; height:26px; font-size:11px; }
+@media (max-width:640px) { .zpainlink span { white-space:normal; } }
+.zpaintoggle { display:inline-flex; align-items:center; gap:4px; margin-top:4px; padding:2px 0; border:0; background:none; font-size:13px; color:var(--gold-t); cursor:pointer; }
+.zpaintoggle:hover span { text-decoration:underline; }

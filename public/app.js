@@ -2190,7 +2190,7 @@
   var SIDES = ["Client", "Internal"];
 
   function ensurePilot(p) {
-    ["people", "sessions", "evidence", "steps", "workflowHistory", "questions", "actions", "recaps", "artifacts", "decisions", "problems", "reviews", "wants", "needs", "deliverables", "requests", "stack"].forEach(function (k) { if (!Array.isArray(p[k])) p[k] = []; });
+    ["people", "sessions", "evidence", "steps", "workflowHistory", "questions", "actions", "recaps", "artifacts", "decisions", "problems", "pains", "reviews", "wants", "needs", "deliverables", "requests", "stack"].forEach(function (k) { if (!Array.isArray(p[k])) p[k] = []; });
     if (!p.fit || typeof p.fit !== "object") p.fit = {};
     if (!p.nextTouch || typeof p.nextTouch !== "object") p.nextTouch = { date: "", note: "" };
     if (typeof p.objective !== "string") p.objective = "";
@@ -7056,6 +7056,7 @@
     list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
     doc: '<path d="M14 3H7a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h10a1 1 0 0 0 1-1V7z"/><path d="M14 3v4h4M9 13h6M9 17h4"/>',
     scale: '<path d="M12 4v16M7 20h10M5 7h14"/><path d="M5 7l-3 7a3 3 0 0 0 6 0z"/><path d="M19 7l-3 7a3 3 0 0 0 6 0z"/>',
+    chevU: '<path d="M6 15l6-6 6 6"/>',
     chevR: '<path d="M9 6l6 6-6 6"/>', chevD: '<path d="M6 9l6 6 6-6"/>', chevL: '<path d="M15 6l-6 6 6 6"/>',
     arrowR: '<path d="M5 12h14M13 6l6 6-6 6"/>', arrowL: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
     eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
@@ -7410,6 +7411,7 @@
     var art = el("div", "znextart"); art.setAttribute("aria-hidden", "true");
     nv.appendChild(art);
     main.appendChild(nv);
+    main.appendChild(zPainsCard());
     main.appendChild(zIdeasSection(null));
 
     /* actions */
@@ -8711,6 +8713,138 @@
     list.slice(0, lim).forEach(function (x) { sec.appendChild(zIdeaCard(x, !pilot)); });
     if (list.length > lim) sec.appendChild(zQuiet("See all " + list.length + " ideas", function () { go("ideas", { ideaFilter: pilot ? pilot.id : "" }); }));
     return sec;
+  }
+
+  /* ---------- Main pains: what each person says hurts most, grouped by person and role ---------- */
+  function painPerson(p, x) { return x.person ? p.people.filter(function (pp) { return pp.id === x.person; })[0] || null : null; }
+  function painLinks(p, x) {
+    var out = [];
+    x.links.problems.forEach(function (id) { var pr = p.problems.filter(function (y) { return y.id === id; })[0]; if (pr) out.push({ kind: "Problem", title: pr.title, open: function () { editProblem(p, pr); } }); });
+    x.links.requests.forEach(function (id) { var r = p.requests.filter(function (y) { return y.id === id; })[0]; if (r) out.push({ kind: "Request", title: r.title + (r.decision && r.decision !== "Undecided" ? " · " + r.decision : ""), open: function () { goPilot(p, "improvements", "", "r:" + r.id); } }); });
+    x.links.features.forEach(function (id) { var f = feature(id); if (f) out.push({ kind: "Work", title: f.name + " · " + f.state, open: function () { open(f.id); } }); });
+    return out;
+  }
+  function zPainsCard() {
+    var card = zCard("zpains");
+    card.appendChild(zCardHead("Main pains, by role", "alert", pilots().length ? [zQuiet("+ Pain", function () { openPain(pilots()[0], null, ""); })] : []));
+    var shown = 0;
+    var many = pilots().length > 1;
+    pilots().forEach(function (p) {
+      ensurePilot(p);
+      var clients = p.people.filter(function (pp) { return pp.side !== "Internal"; });
+      if (!p.pains.length && !clients.length) return;
+      if (!p.pains.length && many) return;
+      shown++;
+      if (many) card.appendChild(el("div", "zpainpilot", p.name));
+      var groups = [];
+      clients.forEach(function (pp) { groups.push({ key: pp.id, person: pp, name: pp.name, role: pp.role, list: [] }); });
+      p.pains.forEach(function (x) {
+        var g = groups.filter(function (gg) { return x.person ? gg.key === x.person : gg.name === x.name; })[0];
+        if (!g) { g = { key: x.person || "n:" + x.name, person: painPerson(p, x), name: x.name || "Unnamed", role: x.role, list: [] }; groups.push(g); }
+        if (x.role) g.role = x.role;
+        g.list.push(x);
+      });
+      var withPains = groups.filter(function (g) { return g.list.length; }), without = groups.filter(function (g) { return !g.list.length; });
+      withPains.forEach(function (g) {
+        var box = el("div", "zpaingroup");
+        var hd = el("div", "zpainwho"); hd.appendChild(zAvatar(g.name)); var nm = el("div"); nm.appendChild(el("b", null, g.name)); if (g.role) nm.appendChild(el("span", null, g.role)); hd.appendChild(nm);
+        hd.appendChild(zQuiet("+ Pain", function () { openPain(p, null, g.person ? g.person.id : ""); }));
+        box.appendChild(hd);
+        var ol = el("ol", "zpainlist");
+        g.list.slice().sort(function (a, b) { return (a.order || 99) - (b.order || 99) || a.created - b.created; }).forEach(function (x) {
+          var li = el("li");
+          var t = el("button", "zpaintext", x.text); t.type = "button"; t.setAttribute("aria-label", "Edit pain: " + x.text); t.onclick = function () { openPain(p, x); };
+          li.appendChild(t);
+          if (x.words && x.words.trim() !== x.text.trim()) li.appendChild(el("q", "zpainwords", x.words));
+          var lk = painLinks(p, x);
+          if (lk.length) {
+            ui.painOpen = ui.painOpen || {};
+            var isOpen = !!ui.painOpen[x.id];
+            var counts = {}; lk.forEach(function (l) { counts[l.kind] = (counts[l.kind] || 0) + 1; });
+            var sum = Object.keys(counts).map(function (k) { var n = counts[k]; return n + " " + ({ Problem: n === 1 ? "problem" : "problems", Request: n === 1 ? "request" : "requests", Work: "in Work" })[k]; }).join(" · ");
+            var tg = el("button", "zpaintoggle"); tg.type = "button"; tg.setAttribute("aria-expanded", String(isOpen));
+            tg.appendChild(el("span", null, "Linked: " + sum)); tg.appendChild(zIcon(isOpen ? "chevU" : "chevD", 14));
+            tg.onclick = function () { ui.painOpen[x.id] = !isOpen; renderView(); };
+            li.appendChild(tg);
+            if (isOpen) {
+              var row = el("div", "zpainlinks");
+              lk.forEach(function (l) { var b = el("button", "zpainlink"); b.type = "button"; b.appendChild(el("em", null, l.kind)); b.appendChild(el("span", null, l.title)); b.onclick = l.open; row.appendChild(b); });
+              li.appendChild(row);
+            }
+          }
+          ol.appendChild(li);
+        });
+        box.appendChild(ol);
+        var src = g.list.map(function (x) { return x.source; }).filter(Boolean).filter(function (v, i, a) { return a.indexOf(v) === i; });
+        if (src.length) box.appendChild(el("p", "zpainsrc", src.join(" · ")));
+        card.appendChild(box);
+      });
+      if (without.length) {
+        var nb = el("div", "zpainnone");
+        nb.appendChild(el("span", "lab", "Not asked yet"));
+        without.forEach(function (g) { var b = el("button", "zpainask"); b.type = "button"; b.appendChild(zAvatar(g.name)); b.appendChild(el("span", null, g.name + (g.role ? " · " + zClampText(g.role, 40) : ""))); b.setAttribute("aria-label", "Add a pain for " + g.name); b.onclick = function () { openPain(p, null, g.person ? g.person.id : ""); }; nb.appendChild(b); });
+        card.appendChild(nb);
+      }
+    });
+    if (!shown) card.appendChild(zEmpty("Ask each person which two or three things they would make easier first. Their answers show here, by role."));
+    return card;
+  }
+  function openPain(p, x, presetPerson) {
+    ensurePilot(p);
+    var isNew = !x;
+    var d = isNew ? { person: presetPerson || "", name: "", role: "", text: "", words: "", source: "", order: 0, links: { problems: [], requests: [], features: [] } }
+                  : { person: x.person, name: x.name, role: x.role, text: x.text, words: x.words, source: x.source, order: x.order, links: { problems: x.links.problems.slice(), requests: x.links.requests.slice(), features: x.links.features.slice() } };
+    if (isNew && d.person) { var pp0 = p.people.filter(function (q) { return q.id === d.person; })[0]; if (pp0) { d.name = pp0.name; d.role = pp0.role; } d.order = p.pains.filter(function (y) { return y.person === d.person; }).length + 1; }
+    sideDrawer(isNew ? "New pain" : "Edit pain", function (body, close) {
+      if (pilots().length > 1 && isNew) body.appendChild(fld("Pilot", selIn(pilots().map(function (q) { return [q.id, q.name]; }), p.id, function (v) { close(); openPain(pilotById(v), null, ""); })));
+      var roleIn = txtIn(d.role, "Owner, paralegal, front desk…", function (v) { d.role = v; });
+      var who = selIn([["", "Someone not in the list"]].concat(p.people.map(function (q) { return [q.id, q.name]; })), d.person, function (v) {
+        d.person = v; var q = p.people.filter(function (y) { return y.id === v; })[0];
+        if (q) { d.name = q.name; if (!d.role) { d.role = q.role; roleIn.value = q.role; } }
+      });
+      who.className = "zselect wide";
+      var r1 = el("div", "fld two"); r1.appendChild(fld("Person", who)); r1.appendChild(fld("Role", roleIn)); body.appendChild(r1);
+      body.appendChild(fld("The pain, in a few words", txtIn(d.text, "Payment follow-up", function (v) { d.text = v; })));
+      body.appendChild(fld("Their words (optional)", areaIn(d.words, "Exactly as they said or wrote it.", function (v) { d.words = v; }, 2)));
+      var r2 = el("div", "fld two");
+      r2.appendChild(fld("Position in their list", txtIn(d.order ? String(d.order) : "", "1", function (v) { d.order = Math.max(0, parseInt(v, 10) || 0); }, "number")));
+      r2.appendChild(fld("Where it comes from", txtIn(d.source, "Review answer, Sept 18", function (v) { d.source = v; })));
+      body.appendChild(r2);
+      var linkBox = el("div", "zpainlinks edit");
+      function paintLinks() {
+        linkBox.innerHTML = "";
+        var tmp = { links: d.links };
+        var items = [];
+        d.links.problems.forEach(function (id) { var y = p.problems.filter(function (z) { return z.id === id; })[0]; if (y) items.push(["problems", id, "Problem", y.title]); });
+        d.links.requests.forEach(function (id) { var y = p.requests.filter(function (z) { return z.id === id; })[0]; if (y) items.push(["requests", id, "Request", y.title]); });
+        d.links.features.forEach(function (id) { var y = feature(id); if (y) items.push(["features", id, "Work", y.name]); });
+        if (!items.length) linkBox.appendChild(el("span", "zmuted", "Not linked to any work yet."));
+        items.forEach(function (it) { var b = el("span", "zpainlink"); b.appendChild(el("em", null, it[2])); b.appendChild(el("span", null, it[3])); var x2 = el("button", "x", "×"); x2.type = "button"; x2.setAttribute("aria-label", "Remove link to " + it[3]); x2.onclick = function () { d.links[it[0]] = d.links[it[0]].filter(function (z) { return z !== it[1]; }); paintLinks(); }; b.appendChild(x2); linkBox.appendChild(b); });
+      }
+      paintLinks();
+      var opts = [["", "Link to work…"]];
+      p.problems.forEach(function (y) { opts.push(["problems:" + y.id, "Problem · " + zClampText(y.title, 70)]); });
+      p.requests.forEach(function (y) { opts.push(["requests:" + y.id, "Request · " + zClampText(y.title, 70)]); });
+      feats().filter(function (f) { return f.state !== "Retired"; }).forEach(function (f) { opts.push(["features:" + f.id, "Work · " + zClampText(f.name, 70) + " · " + f.state]); });
+      var add = selIn(opts, "", function (v) { if (!v) return; var k = v.split(":")[0], id = v.slice(k.length + 1); if (d.links[k].indexOf(id) === -1) d.links[k].push(id); add.value = ""; paintLinks(); });
+      add.className = "zselect wide";
+      var lw = el("div"); lw.appendChild(linkBox); lw.appendChild(add);
+      body.appendChild(fld("Linked work", lw, "Problems and requests on this pilot, or anything in Work."));
+      var extra = [];
+      if (!isNew) {
+        var rm = el("button", "btn ghost danger", "Remove"); rm.type = "button";
+        rm.onclick = function () { askConfirm("Remove this pain?", "“" + x.text + "” will no longer show on Today. The linked work is not touched.", { danger: true, ok: "Remove" }).then(function (yes) { if (!yes) return; p.pains = p.pains.filter(function (y) { return y.id !== x.id; }); touchPilot(p); close(); render(); save(); toast("Pain removed."); }); };
+        extra.push(rm);
+      }
+      body.appendChild(drawerActs(function () {
+        if (!d.text.trim()) { toast("Write the pain in a few words first."); return; }
+        var q = p.people.filter(function (y) { return y.id === d.person; })[0];
+        var rec = isNew ? { id: uid(), created: Date.now() } : x;
+        rec.person = d.person; rec.name = q ? q.name : d.name; rec.role = d.role.trim(); rec.text = d.text.trim(); rec.words = d.words.trim(); rec.source = d.source.trim(); rec.order = d.order || 0; rec.links = d.links; rec.updated = Date.now();
+        if (isNew) p.pains.push(rec);
+        touchPilot(p); close(); render(); save(); toast(isNew ? "Pain added." : "Pain updated.");
+      }, close, extra));
+    }, { eyebrow: p.name.toUpperCase() });
   }
 
   /* ---------- Ideas: every idea in one place, newest first, narrowed by pilot ---------- */

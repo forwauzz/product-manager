@@ -234,6 +234,10 @@ export function normalize(state) {
           validation: { stage: oneOf(VSTAGES, ro.validation && ro.validation.stage, ""), next: str(ro.validation && ro.validation.next), evidence: str(ro.validation && ro.validation.evidence) } },
         drive: drv(x.drive), created: num(x.created, Date.now()), updated: num(x.updated, Date.now()) };
     }),
+    /* main pains: what each person says hurts most, in their own order and words, linked to the work that answers it */
+    pains: arr(p.pains).map(x => ({ id: str(x.id || uid()), person: str(x.person), name: str(x.name), role: str(x.role), text: str(x.text), words: str(x.words), source: str(x.source),
+      order: num(x.order, 0), links: { problems: strIds(x.links && x.links.problems), requests: strIds(x.links && x.links.requests), features: strIds(x.links && x.links.features) },
+      created: num(x.created, Date.now()), updated: num(x.updated, Date.now()) })).filter(x => x.text.trim()),
     created: Number(p.created) || Date.now(), updated: Number(p.updated) || Date.now()
   }));
   s.pilots.forEach(p => {
@@ -243,6 +247,7 @@ export function normalize(state) {
     const evSet = new Set(p.evidence.map(e => e.id)), stepSet = new Set(p.steps.map(x => x.id)), reqSet = new Set(p.requests.map(x => x.id)), artSet = new Set(p.artifacts.map(x => x.id)), sesSet = new Set(p.sessions.map(x => x.id)), probSet = new Set(p.problems.map(x => x.id));
     p.problems.forEach(pr => { pr.evidence = pr.evidence.filter(id => evSet.has(id)); pr.steps = pr.steps.filter(id => stepSet.has(id)); pr.requests = pr.requests.filter(id => reqSet.has(id)); pr.artifacts = pr.artifacts.filter(id => artSet.has(id)); if (pr.session && !sesSet.has(pr.session)) pr.session = ""; });
     p.questions.forEach(q => { if (q.problem && !probSet.has(q.problem)) { q.problem = ""; q.frameField = ""; } });
+    p.pains.forEach(x => { x.links.problems = x.links.problems.filter(id => probSet.has(id)); x.links.requests = x.links.requests.filter(id => reqSet.has(id)); if (x.person && !p.people.some(pp => pp.id === x.person)) x.person = ""; });
     const evIds = new Set(p.evidence.map(e => e.id)), sIds = new Set(p.sessions.map(x => x.id)), stIds = new Set(p.steps.map(x => x.id));
     p.steps.forEach(st => { st.evidence = st.evidence.filter(id => evIds.has(id)); });
     p.requests.forEach(r => { r.evidence = r.evidence.filter(id => evIds.has(id)); });
