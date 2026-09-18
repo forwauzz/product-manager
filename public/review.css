@@ -403,5 +403,6 @@ img { display:block; }
 .fb-none { color:var(--mute); font-size:14px; }
 @media (max-width:860px) {
   .rv-fbbtn { top:auto; bottom:calc(150px + env(safe-area-inset-bottom,0px)); right:12px; position:fixed; }
+  .rv.has-editbar .rv-fbbtn { top:auto; }
   .rv-fbpanel { left:0; right:0; top:auto; bottom:0; width:auto; max-height:80dvh; border-radius:16px 16px 0 0; }
 }
