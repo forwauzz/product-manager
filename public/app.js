@@ -763,6 +763,7 @@
     }
     if (ui.view === "home") return renderHome(host);
     if (ui.view === "pilots") return renderPilots(host);
+    if (ui.view === "ideas") return renderIdeas(host);
     if (ui.view === "work") return renderWork(host);
     if (ui.view === "library") return renderLibrary(host);
     if (ui.view === "settings") return renderSettings(host);
@@ -7061,6 +7062,7 @@
     link: '<path d="M10 13a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1.5-1.5"/>',
     message: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
     external: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+    bulb: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>',
     flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3M7.5 15h9"/>',
     folder: '<path d="M3 6a1 1 0 0 1 1-1h5l2 2.5h9a1 1 0 0 1 1 1V19a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/>',
     diagram: '<circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="19" r="2.2"/><circle cx="19" cy="19" r="2.2"/><path d="M12 7.2V12M12 12l-5.6 5M12 12l5.6 5"/>',
@@ -7171,7 +7173,7 @@
   }
 
   /* ---------- navigation model ---------- */
-  var NAV_GROUP = { home: "today", pilots: "pilots", work: "work", roadmap: "work", rnd: "work", decisions: "work", changes: "work", parallel: "work", timeline: "work", library: "library", features: "library", icp: "library", space: "library", settings: "settings" };
+  var NAV_GROUP = { home: "today", pilots: "pilots", ideas: "ideas", work: "work", roadmap: "work", rnd: "work", decisions: "work", changes: "work", parallel: "work", timeline: "work", library: "library", features: "library", icp: "library", space: "library", settings: "settings" };
   function navGroup() {
     if (ui.feature) { var f = feature(ui.feature); return f && ["Live", "Needs work", "Feature flag"].indexOf(f.state) !== -1 ? "library" : "work"; }
     return NAV_GROUP[ui.view] || "today";
@@ -7199,7 +7201,7 @@
       }
     } else {
       h = "#/" + ({ home: "today", work: "work" + (ui.wmode === "list" ? "/list" : ""), roadmap: "work/timeline", rnd: "work/research", decisions: "work/decisions", changes: "work/activity",
-                    library: "library" + (ui.libSel ? "/capability/" + ui.libSel : ""), icp: "library/market", features: "library/catalogue", settings: "settings" }[ui.view] || ui.view);
+                    ideas: "ideas" + (ui.ideaFilter ? "/" + encodeURIComponent(ui.ideaFilter) : ""), library: "library" + (ui.libSel ? "/capability/" + ui.libSel : ""), icp: "library/market", features: "library/catalogue", settings: "settings" }[ui.view] || ui.view);
     }
     if (location.hash !== h) history.replaceState(null, "", h);
   }
@@ -7217,6 +7219,7 @@
       return;
     }
     if (m[0] === "today") { ui.view = "home"; return; }
+    if (m[0] === "ideas") { ui.view = "ideas"; ui.ideaFilter = m[1] ? decodeURIComponent(m[1]) : ""; return; }
     if (m[0] === "settings") { ui.view = "settings"; return; }
     if (m[0] === "work") { ui.view = ({ timeline: "roadmap", research: "rnd", decisions: "decisions", activity: "changes" })[m[1]] || "work"; if (ui.view === "work") ui.wmode = m[1] === "list" ? "list" : "board"; return; }
     if (m[0] === "library") {
@@ -7239,7 +7242,7 @@
     nav.appendChild(brand);
     var list = el("div", "znavlist");
     var group = navGroup();
-    [["today", "Today", "home", "home"], ["pilots", "Pilots", "users", "pilots"], ["work", "Work", "work", "work"], ["library", "Library", "book", "library"]].forEach(function (it) {
+    [["today", "Today", "home", "home"], ["pilots", "Pilots", "users", "pilots"], ["ideas", "Ideas", "bulb", "ideas"], ["work", "Work", "work", "work"], ["library", "Library", "book", "library"]].forEach(function (it) {
       var b = el("button", "znav");
       b.type = "button";
       b.setAttribute("aria-current", group === it[0] ? "page" : "false");
@@ -8639,7 +8642,7 @@
           applyIdeaFromServer(j.idea, j.version);
           ui.ideaSavedAt = Date.now(); ui.ideaSavedNew = isNew;
           close(); render();
-          if (ui.view !== "home") toast(isNew ? "Idea saved. It is under Today, Ideas." : "Idea updated.");
+          if (ui.view !== "home" && ui.view !== "ideas") toast(isNew ? "Idea saved. Find it under Ideas." : "Idea updated.");
         }).catch(function (e) {
           busy = false; btn.disabled = false; btn.textContent = "Try again";
           status.className = "zideastatus bad";
@@ -8706,9 +8709,59 @@
     if (!list.length) sec.appendChild(el("p", "zmuted", pilot ? "No ideas linked to " + pilot.name + " yet. Link one from its menu, or add one here." : "Nothing yet. Jot a thought on your phone and find it here on any device."));
     var lim = ui.ideasAll === key ? list.length : (pilot ? 3 : 5);
     list.slice(0, lim).forEach(function (x) { sec.appendChild(zIdeaCard(x, !pilot)); });
-    if (list.length > lim) sec.appendChild(zQuiet("Show all " + list.length + " ideas", function () { ui.ideasAll = key; renderView(); }));
-    else if (ui.ideasAll === key && list.length > (pilot ? 3 : 5)) sec.appendChild(zQuiet("Show fewer", function () { ui.ideasAll = ""; renderView(); }));
+    if (list.length > lim) sec.appendChild(zQuiet("See all " + list.length + " ideas", function () { go("ideas", { ideaFilter: pilot ? pilot.id : "" }); }));
     return sec;
+  }
+
+  /* ---------- Ideas: every idea in one place, newest first, narrowed by pilot ---------- */
+  function renderIdeas(host) {
+    var page = el("div", "zpage zideaspage");
+    var head = el("div", "zpagehead");
+    var hl = el("div"); hl.appendChild(el("h1", "zh1", "Ideas")); hl.appendChild(el("p", "zlead", "Everything you jotted down, on any device. Newest first.")); head.appendChild(hl);
+    head.appendChild(zBtn("Idea", "plus", "gold", function () { openIdea(null, ui.ideaFilter && ui.ideaFilter !== "none" ? ui.ideaFilter : ""); }));
+    page.appendChild(head);
+    if (ui.ideaSavedAt && Date.now() - ui.ideaSavedAt < 7000) {
+      var ok = el("div", "zsaved"); ok.setAttribute("role", "status");
+      var ck = el("span", "ck"); ck.appendChild(zIcon("check", 16)); ok.appendChild(ck);
+      ok.appendChild(el("span", null, ui.ideaSavedNew ? "Idea saved" : "Idea updated"));
+      page.appendChild(ok);
+      setTimeout(function () { if (ok.parentNode) ok.remove(); }, 7000 - (Date.now() - ui.ideaSavedAt));
+    }
+    var all = ideasSorted("");
+    var f = ui.ideaFilter || "";
+    if (f && f !== "none" && !pilotById(f)) f = ui.ideaFilter = "";
+    var q = (ui.ideaQ || "").trim().toLowerCase();
+    var tools = el("div", "zfiletools");
+    if (all.length > 3) {
+      var sw = el("label", "zsearch"); sw.appendChild(zIcon("search", 18));
+      var si = el("input"); si.type = "search"; si.placeholder = "Find an idea"; si.setAttribute("aria-label", "Find an idea"); si.value = ui.ideaQ || "";
+      si.oninput = function () { ui.ideaQ = si.value; var pos = si.selectionStart; renderView(); var n = document.querySelector(".zideaspage .zsearch input"); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (e) {} } };
+      sw.appendChild(si); tools.appendChild(sw);
+    }
+    var chips = el("div", "zchipset"); chips.setAttribute("role", "group"); chips.setAttribute("aria-label", "Pilot");
+    var opts = [["", "All", all.length]];
+    pilots().forEach(function (p) { var n = all.filter(function (x) { return x.pilot === p.id; }).length; if (n) opts.push([p.id, p.name, n]); });
+    var loose = all.filter(function (x) { return !x.pilot || !pilotById(x.pilot); }).length;
+    if (loose && loose < all.length) opts.push(["none", "No pilot", loose]);
+    if (opts.length > 1) {
+      opts.forEach(function (k) {
+        var b = el("button", "zchip round", k[1] + " · " + k[2]); b.type = "button"; b.setAttribute("aria-pressed", String(f === k[0]));
+        b.onclick = function () { ui.ideaFilter = k[0]; renderView(); writeHash(); };
+        chips.appendChild(b);
+      });
+      tools.appendChild(chips);
+    }
+    if (tools.childNodes.length) page.appendChild(tools);
+    var list = all.filter(function (x) {
+      if (f === "none" ? (x.pilot && pilotById(x.pilot)) : (f && x.pilot !== f)) return false;
+      return !q || String(x.text || "").toLowerCase().indexOf(q) !== -1;
+    });
+    var box = el("section", "zideas zideasall");
+    if (!all.length) box.appendChild(el("p", "zmuted", "Nothing yet. Jot a thought on your phone and find it here on any device."));
+    else if (!list.length) box.appendChild(el("p", "zmuted", "No idea matches. Clear the search or pick All."));
+    list.forEach(function (x) { box.appendChild(zIdeaCard(x, true)); });
+    page.appendChild(box);
+    host.appendChild(page);
   }
 
   /* ---------- edit a meeting: the few fields that change, on the same record ---------- */
@@ -8747,7 +8800,7 @@
     if (!bar) return;
     bar.innerHTML = "";
     var group = navGroup();
-    [["today", "Today", "home", "home"], ["pilots", "Pilots", "flask", "pilots"], ["work", "Work", "work", "work"], ["library", "Library", "book", "library"]].forEach(function (it) {
+    [["today", "Today", "home", "home"], ["pilots", "Pilots", "flask", "pilots"], ["ideas", "Ideas", "bulb", "ideas"], ["work", "Work", "work", "work"], ["library", "Library", "book", "library"]].forEach(function (it) {
       var b = el("button"); b.type = "button";
       b.setAttribute("aria-current", group === it[0] ? "page" : "false");
       b.appendChild(zIcon(it[2], 24)); b.appendChild(el("span", null, it[1]));
