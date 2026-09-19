@@ -195,18 +195,43 @@ export default {
       const from = body.from === "fr" ? "fr" : "en", to = body.to === "fr" ? "fr" : "en";
       if (from === to) return jsonResponse(400, { error: "Pick two different languages." });
       const texts = (Array.isArray(body.texts) ? body.texts : []).slice(0, 40).map(t => String(t == null ? "" : t).slice(0, 3000));
-      const out = new Array(texts.length).fill(null);
-      let next = 0;
-      const lane = async () => {
-        while (next < texts.length) {
-          const i = next++, t = texts[i];
-          if (!t.trim()) { out[i] = t; continue; }
-          try { const r = await env.AI.run("@cf/meta/m2m100-1.2b", { text: t, source_lang: from, target_lang: to }); out[i] = r && typeof r.translated_text === "string" && r.translated_text.trim() ? r.translated_text.trim() : null; }
-          catch (_) { out[i] = null; }
-        }
-      };
-      await Promise.all([0, 1, 2, 3, 4, 5].map(lane));
-      return jsonResponse(200, { texts: out.map((x, i) => x === null ? texts[i] : x), failed: out.filter(x => x === null).length });
+      /* first choice: a large model that sees all the pieces of the page together, with the firm's vocabulary.
+         If its answer is not exactly one translation per piece, each piece goes through the plain translation model. */
+      const LANG = { fr: "Quebec French", en: "English" };
+      const system = "You translate pieces of one document written by a product manager for a Quebec law firm that handles SAAQ, CNESST, IVAC and civil injury files. " +
+        "Translate every piece from " + LANG[from] + " to " + LANG[to] + ". The pieces are in reading order and belong together: use that context, but translate each piece on its own and keep it about as short as the original. " +
+        "Never merge, split, skip or add pieces. Keep names of people, firms and tools (Juris Évolution, ALIE), acronyms (SAAQ, CNESST, IVAC, TAQ, RAMQ, BR-SAAQ, REM, DCF), numbers, dates and file numbers exactly. " +
+        "Vocabulary: sommaire = sommaire (keep the French word); technicienne juridique = legal technician; notes évolutives = progress notes; pile = pile (a stack of paper); déchiqueté = shredded; pré-classement = pre-sorting; expertise = expert opinion; séquelles = after-effects; " +
+        "À confirmer = To confirm; oui/non = yes/no. " +
+        'Answer with JSON only: {"t": [one translated string per piece, same order]}.';
+      let out = null, engine = "llm";
+      try {
+        const r = await env.AI.run("@cf/meta/llama-3.3-70b-instruct-fp8-fast", {
+          messages: [{ role: "system", content: system }, { role: "user", content: JSON.stringify({ pieces: texts }) }],
+          response_format: { type: "json_schema", json_schema: { type: "object", properties: { t: { type: "array", items: { type: "string" } } }, required: ["t"] } },
+          max_tokens: 4096, temperature: 0.1
+        });
+        let o = r && r.response;
+        if (typeof o === "string") o = JSON.parse(o);
+        if (o && Array.isArray(o.t) && o.t.length === texts.length && o.t.every(x => typeof x === "string")) out = o.t.map((x, i) => texts[i].trim() ? (x.trim() || null) : texts[i]);
+      } catch (_) { out = null; }
+      if (!out || out.some(x => x === null)) {
+        engine = "plain";
+        const prev = out;
+        out = new Array(texts.length).fill(null);
+        let next = 0;
+        const lane = async () => {
+          while (next < texts.length) {
+            const i = next++, t = texts[i];
+            if (prev && prev[i] !== null) { out[i] = prev[i]; continue; }
+            if (!t.trim()) { out[i] = t; continue; }
+            try { const r = await env.AI.run("@cf/meta/m2m100-1.2b", { text: t, source_lang: from, target_lang: to }); out[i] = r && typeof r.translated_text === "string" && r.translated_text.trim() ? r.translated_text.trim() : null; }
+            catch (_) { out[i] = null; }
+          }
+        };
+        await Promise.all([0, 1, 2, 3, 4, 5].map(lane));
+      }
+      return jsonResponse(200, { texts: out.map((x, i) => x === null ? texts[i] : x), failed: out.filter(x => x === null).length, engine });
     }
     if (path === "/api/drive/push" && request.method === "POST") {
       if (!authed) return jsonResponse(401, { error: "Sign in first." });

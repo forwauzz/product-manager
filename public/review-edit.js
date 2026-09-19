@@ -159,8 +159,8 @@ export async function attach(api) {
   async function translateTexts(list, from, to, onStep) {
     const uniq = Array.from(new Set(list)), map = new Map();
     let failed = 0;
-    for (let i = 0; i < uniq.length; i += 30) {
-      const chunk = uniq.slice(i, i + 30);
+    for (let i = 0; i < uniq.length; i += 40) {
+      const chunk = uniq.slice(i, i + 40);
       const r = await fetch("/api/translate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ texts: chunk, from, to }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || "Translation failed.");
