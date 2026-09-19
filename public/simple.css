@@ -481,3 +481,8 @@ button.zdecline:hover { border-color:var(--gold); }
 @media (max-width:640px) { .zpainlink span { white-space:normal; } }
 .zpaintoggle { display:inline-flex; align-items:center; gap:4px; margin-top:4px; padding:2px 0; border:0; background:none; font-size:13px; color:var(--gold-t); cursor:pointer; }
 .zpaintoggle:hover span { text-decoration:underline; }
+/* review templates */
+.rvtpls { display:flex; flex-direction:column; gap:8px; }
+.rvtpl { display:flex; flex-direction:column; gap:3px; text-align:left; padding:12px 14px; border:1px solid var(--line); border-radius:var(--r-xs); background:var(--card); cursor:pointer; }
+.rvtpl b { font-size:15px; } .rvtpl span { font-size:13px; color:var(--mute); line-height:1.4; }
+.rvtpl[aria-pressed="true"] { border-color:var(--gold); box-shadow:0 0 0 2px rgba(168,137,74,.25); }

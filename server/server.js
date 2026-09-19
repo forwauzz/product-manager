@@ -103,6 +103,8 @@ export function createApp(opts = {}) {
   app.post("/api/logout", (req, res) => res.status(204).end());
 
   app.get(/^\/r\/[A-Za-z0-9_-]{20,}$/, (req, res) => { res.set("Cache-Control", "no-store"); res.set("X-Robots-Tag", "noindex, nofollow"); res.set("Referrer-Policy", "no-referrer"); res.sendFile(path.join(here, "..", "public", "review.html")); });
+  /* translation runs on the live app (Cloudflare's model); this local server says so plainly */
+  app.post("/api/translate", (req, res) => res.status(501).json({ error: "Translation runs on the live app only." }));
   app.all("/api/*", async (req, res, next) => {
     try {
       const out = await handleApi({ method: req.method, path: req.path.replace(/^\/api/, ""), query: req.query, body: req.body, ip: req.ip, code: req.get("X-Review-Code") || "" }, store);

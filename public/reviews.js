@@ -343,6 +343,181 @@ export const UI = {
   fr: { start: "Commencer la lecture", next: "Suivant", back: "Retour", of: "sur", sections: "Sections", comment: "Ajouter un commentaire", prompt: "Quelque chose à corriger ou à ajouter?", suggest: "Proposer une correction", commentSel: "Commenter", original: "Passage original", replacement: "Votre formulation", why: "Pourquoi (facultatif)", name: "Votre nom", nameHint: "Pour que je sache qui a écrit ceci. Mémorisé sur cet appareil seulement.", send: "Enregistrer", sending: "Enregistrement…", saved: "Enregistré. Merci.", failed: "Non enregistré. Vérifiez la connexion et réessayez.", retry: "Réessayer", cancel: "Annuler", finish: "Terminer la relecture", finished: "Merci. J’ai vos commentaires et nous passerons les questions restantes ensemble à notre prochaine rencontre.", finishNote: "Ceci indique que vous avez parcouru les pages, pas que vous approuvez chaque phrase.", pageComment: "Commenter cette page", flowAria: "Parcours d’un dossier client, du premier contact à la fin", lastUpdated: "Dernière mise à jour", onPage: "Sur la page", revision: "Révision", prepared: "Préparé par", closed: "Ce lien n’est plus actif.", closedHint: "Demandez un nouveau lien à Uzziel.", cover: "Pour votre relecture", pending: "en attente d’envoi", yours: "Vos commentaires sur cette page", unsent: "Un commentaire n’est pas envoyé. Il reste ici jusqu’à ce que vous l’enregistriez ou l’annuliez.", welcomeMeta: "Une dizaine de courtes pages. Lisez dans l’ordre que vous voulez.", answerCol: "Votre réponse", answerPh: "Confirmez, corrigez ou expliquez…", answerSave: "Enregistrer", answerSaved: "Enregistré", answerEdit: "Modifier ma réponse", codeTitle: "Ce lien est protégé", codeHint: "Entrez le code d’accès reçu par courriel.", codeLabel: "Code d’accès", codeOpen: "Ouvrir", codeWrong: "Ce code ne correspond pas. Vérifiez-le et réessayez.", fbTitle: "Retours", fbOnPage: "Commentaires sur cette page", fbShow: "Afficher les retours dans les pages", fbHide: "Masquer les retours dans les pages", fbFinished: "a terminé la lecture de la version", fbVersion: "version", fbOther: "écrit dans l’autre langue", fbNone: "Aucun retour pour l’instant.", fbClosed: "fermés, non affichés", fbAnswers: "répond à", langFr: "Français", langEn: "English" }
 };
 
+/* ---------- machine translation: only the words move, never the page structure ----------
+   A body is cut into pieces. Markers (table bars, diagram arrows, "::", "[ ]", numbering, "**") stay as they are;
+   the text between them is sent for translation, and the page is put back together around the answers. */
+const TR_STRUCT = /(\s*\|\|\s*|\s*\|\s*|\s*::\s*|\s*(?:→|->)\s*|\s*\[|\]\s*|\*\*|\s*\/\s+)/;
+const TR_PROSE = /(\*\*|\[(?:À compléter|To fill)[^\]]*\])/;
+const TR_MARK = /^(À compléter|To fill)\s*(?::\s*)?([\s\S]*)$/;
+const worthTranslating = s => /[A-Za-zÀ-ÿ]{2,}/.test(s) && !/^[A-Z0-9]{3,}-[A-Z0-9]{3,}$/.test(s) && !/^https?:\/\//.test(s);
+/* "[À compléter : qui]" keeps its marker; only the hint after it is translated, and the marker word follows the target language */
+function pushCore(out, core) {
+  const par = /^\(([\s\S]*)\)$/.exec(core);
+  if (par && TR_MARK.test(par[1].trim())) { out.push({ t: "(", tr: false }); pushCore(out, par[1].trim()); out.push({ t: ")", tr: false }); return; }
+  const m = TR_MARK.exec(core);
+  if (m) { out.push({ t: m[1], tr: false, mark: true, rest: !!m[2].trim() }); if (m[2].trim()) out.push({ t: m[2].trim(), tr: worthTranslating(m[2].trim()) }); return; }
+  out.push({ t: core, tr: worthTranslating(core) });
+}
+export function splitForTranslation(text) {
+  const out = [];
+  String(text || "").replace(/\r\n?/g, "\n").split("\n").forEach((line, li) => {
+    if (li) out.push({ t: "\n", tr: false });
+    const m = /^(\s*(?:\?\||\||~[?|>=]?|@|##|>|\d+[.)]|[-•])\s*)/.exec(line);
+    const pre = m ? m[1] : "";
+    if (pre) out.push({ t: pre, tr: false });
+    const structural = /^\s*(\?\||\||~|@)/.test(pre);
+    line.slice(pre.length).split(structural ? TR_STRUCT : TR_PROSE).forEach((part, i) => {
+      if (!part) return;
+      if (i % 2 === 1) {
+        const ph = /^\[([\s\S]*)\]$/.exec(part);
+        if (ph && !structural) { out.push({ t: "[", tr: false }); pushCore(out, ph[1].trim()); out.push({ t: "]", tr: false }); }
+        else out.push({ t: part, tr: false });
+        return;
+      }
+      const lead = /^\s*/.exec(part)[0], core = part.trim(), trail = core ? /\s*$/.exec(part)[0] : "";
+      if (lead) out.push({ t: lead, tr: false });
+      if (core) pushCore(out, core);
+      if (trail) out.push({ t: trail, tr: false });
+    });
+  });
+  return out;
+}
+export function joinTranslation(pieces, map, to) {
+  const get = typeof map === "function" ? map : (t => (map && map.get && map.get(t)) || t);
+  return pieces.map(p => {
+    if (p.mark) { const w = to === "en" ? "To fill" : to === "fr" ? "À compléter" : p.t; return w + (p.rest ? (w === "À compléter" ? " : " : ": ") : ""); }
+    return p.tr ? String(get(p.t) || p.t).replace(/\n+/g, " ").trim() : p.t;
+  }).join("");
+}
+
+/* ---------- forms write the same markup the page reads ---------- */
+const oneLine = s => String(s || "").replace(/\s*\n+\s*/g, " ").trim();
+const cell = s => oneLine(s).replace(/\|/g, "/");
+const flowCell = s => oneLine(s).replace(/\s*::\s*/g, ": ").replace(/\|\|/g, "/").replace(/\[/g, "(").replace(/\]/g, ")");
+const optText = s => flowCell(s).replace(/\//g, "⁄").replace(/→|->/g, "-");
+export function tableSrc(head, rows, answer) {
+  const pre = answer ? "?|" : "|";
+  const w = Math.max(1, (head || []).length);
+  const line = r => pre + " " + Array.from({ length: w }, (_, i) => cell((r || [])[i]) || "—").join(" | ") + " |";
+  return [line(head)].concat((rows || []).filter(r => (r || []).some(x => oneLine(x))).map(line)).join("\n");
+}
+export function listSrc(items, numbered) {
+  return (items || []).map(oneLine).filter(Boolean).map((t, i) => (numbered ? (i + 1) + ". " : "- ") + t).join("\n");
+}
+function flowItemSrc(it) { return (oneLine(it.actor) ? "[" + flowCell(it.actor) + "] " : "") + flowCell(it.label) + (oneLine(it.note) ? " :: " + flowCell(it.note) : ""); }
+export function flowSrc(nodes) {
+  return (nodes || []).map(n => {
+    if (n.kind === "decision") {
+      if (!oneLine(n.label)) return "";
+      const opts = (n.options || []).filter(o => oneLine(o.answer) || oneLine(o.to)).map(o => optText(o.answer) + " → " + optText(o.to));
+      return "~? " + flowCell(n.label) + (opts.length ? " :: " + opts.join(" / ") : "");
+    }
+    if (n.kind === "parallel" || n.kind === "fanout") {
+      const items = (n.items || []).filter(it => oneLine(it.label)).map(flowItemSrc);
+      return items.length ? (n.kind === "parallel" ? "~| " : "~> ") + items.join(" || ") : "";
+    }
+    if (!oneLine(n.label)) return "";
+    return (n.kind === "band" ? "~= " : "~ ") + flowItemSrc(n);
+  }).filter(Boolean).join("\n");
+}
+
+/* ---------- templates: a full review to fill in, in both languages ----------
+   Text to replace is marked "[À compléter : …]" / "[To fill: …]". Publishing warns while any is left. */
+export const PLACEHOLDER = /[[(](À compléter|To fill)\b/;
+const tpl = (id, section, sectionFr, title, titleFr, body, bodyFr, layout, visual) => ({ id, section, sectionFr, title, titleFr, body, bodyFr, layout: layout || "article", visual: visual || "", figure: "", notes: "" });
+export const REVIEW_TEMPLATES = [
+  { key: "task", name: "How someone does a task", hint: "Like the sommaire review for Amélie: 9 pages with answer tables and a diagram. For a person who does the work.",
+    subtitle: "How you [To fill: the task], as I understood it", subtitleFr: "Comment vous [À compléter : la tâche], tel que je l’ai compris",
+    intro: "[To fill: first name], here is what I understood of how you [To fill: the task]. Please confirm or correct each line. This is a first draft that I will revise after our meetings, as needed.",
+    introFr: "[À compléter : prénom], voici ce que j’ai compris de la façon dont vous [À compléter : la tâche]. Confirmez ou corrigez chaque ligne. C’est une première version, que je mettrai à jour après nos rencontres, au besoin.",
+    closing: "Thank you. Your answers will shape how ALIE prepares this work for you.", closingFr: "Merci. Vos réponses guideront la façon dont ALIE préparera ce travail pour vous.",
+    cards: () => [
+      tpl("t1", "Start here", "Pour commencer", "Why these pages", "Pourquoi ces pages",
+        "[To fill: first name], on [To fill: date] you showed me how you [To fill: the task]. Thank you.\n\nThese pages describe what I understood: how you recognise what matters, where you find each piece of information, and how you keep the work up to date.\n\nThe goal: that ALIE can one day prepare this work for you, like an assistant, following exactly the way you do it.\n\n> How to answer: each table has a “Your answer” column. Confirm, correct or add what I missed, line by line. A few words are enough. You can also comment on a whole page.",
+        "[À compléter : prénom], le [À compléter : date], vous m’avez montré comment vous [À compléter : la tâche]. Merci.\n\nCes pages décrivent ce que j’en ai compris : comment vous reconnaissez ce qui compte, où vous trouvez chaque information, et comment vous tenez le travail à jour.\n\nLe but : qu’ALIE puisse un jour préparer ce travail pour vous, comme une assistante, en suivant exactement votre façon de faire.\n\n> Comment répondre : chaque tableau a une colonne « Votre réponse ». Confirmez, corrigez ou ajoutez ce que j’ai manqué, ligne par ligne. Quelques mots suffisent. Vous pouvez aussi commenter une page entière.",
+        "visual", "3"),
+      tpl("t2", "Start here", "Pour commencer", "What we are trying to understand", "Ce que nous cherchons à comprendre",
+        "To prepare this work the way you do it, we need to answer these questions. Every page that follows is there to answer them.\n\n1. **What matters for this work?** What you keep, and what you set aside.\n2. **How do you decide that something matters?** The clues that tell you.\n3. **Where do you find each piece of information, and what do you keep?**\n4. **In what order do you do the work?**\n5. **How do you keep it up to date?** When something new arrives later.\n\nI know this is long, and I apologise. Every answer, even a few words, saves us from guessing. You can answer in several sittings: every answer you save is kept.",
+        "Pour préparer ce travail comme vous le faites, nous devons répondre à ces questions. Toutes les pages qui suivent servent à y répondre.\n\n1. **Qu’est-ce qui compte pour ce travail ?** Ce que vous gardez, et ce que vous mettez de côté.\n2. **Comment décidez-vous que quelque chose compte ?** Les indices qui vous le disent.\n3. **Où trouvez-vous chaque information, et que gardez-vous ?**\n4. **Dans quel ordre faites-vous le travail ?**\n5. **Comment le tenez-vous à jour ?** Quand du nouveau arrive plus tard.\n\nJe sais que c’est long, et je m’en excuse. Chaque réponse, même de quelques mots, nous évite de deviner. Vous pouvez répondre en plusieurs fois : chaque réponse enregistrée est gardée."),
+      tpl("t3", "The work", "Le travail", "The work, end to end", "Le travail, d’un bout à l’autre",
+        "Here are the steps as I saw them.\n\n?| Step | What you do | What comes out |\n?| 1. [To fill: step] | [To fill: what you do] | [To fill: the result] |\n?| 2. [To fill: step] | [To fill: what you do] | [To fill: the result] |\n?| 3. [To fill: step] | [To fill: what you do] | [To fill: the result] |\n\n> To confirm: is a step missing, or is the order different?",
+        "Voici les étapes telles que je les ai vues.\n\n?| Étape | Ce que vous faites | Ce qui en sort |\n?| 1. [À compléter : étape] | [À compléter : ce que vous faites] | [À compléter : le résultat] |\n?| 2. [À compléter : étape] | [À compléter : ce que vous faites] | [À compléter : le résultat] |\n?| 3. [À compléter : étape] | [À compléter : ce que vous faites] | [À compléter : le résultat] |\n\n> À confirmer : manque-t-il une étape, ou l’ordre est-il différent ?"),
+      tpl("t4", "The work", "Le travail", "The work, in one diagram", "Le travail, en un schéma",
+        "Here is the whole path. Each box says who does the work. The question marks are where the path splits.\n\n~ [To fill: who] What arrives :: [To fill: detail]\n~ [To fill: who] First step :: [To fill: detail]\n~? [To fill: the question that splits the path] :: yes → [To fill: what happens] / no → [To fill: what happens]\n~ [To fill: who] Next step :: [To fill: detail]\n~= Throughout: [To fill: who supervises]\n\n?| Question | What I assumed |\n?| Is the diagram in the right order? | The order I saw |\n?| Is the right person in each box? | From what I saw and heard |",
+        "Voici tout le parcours. Chaque case dit qui fait le travail. Les points d’interrogation sont les endroits où le parcours se sépare.\n\n~ [À compléter : qui] Ce qui arrive :: [À compléter : détail]\n~ [À compléter : qui] Première étape :: [À compléter : détail]\n~? [À compléter : la question qui sépare le parcours] :: oui → [À compléter : ce qui se passe] / non → [À compléter : ce qui se passe]\n~ [À compléter : qui] Étape suivante :: [À compléter : détail]\n~= Tout au long : [À compléter : qui supervise]\n\n?| Question | Ce que j’ai supposé |\n?| Le schéma suit-il le bon ordre ? | L’ordre que j’ai vu |\n?| La bonne personne est-elle dans chaque case ? | D’après ce que j’ai vu et entendu |"),
+      tpl("t5", "The detail", "Le détail", "Recognising what matters", "Reconnaître ce qui compte",
+        "Here is what sets each kind of document apart, and where it goes.\n\n?| Document | How you recognise it | Where it goes |\n?| [To fill: document] | [To fill: the clue] | [To fill: pile or folder] |\n?| [To fill: document] | [To fill: the clue] | Set aside |",
+        "Voici ce qui distingue chaque sorte de document, et où il va.\n\n?| Document | Comment vous le reconnaissez | Où il va |\n?| [À compléter : document] | [À compléter : l’indice] | [À compléter : pile ou dossier] |\n?| [À compléter : document] | [À compléter : l’indice] | Mis de côté |"),
+      tpl("t6", "The detail", "Le détail", "Where you find each piece of information", "Où vous trouvez chaque information",
+        "Line by line.\n\n?| Information | Where you find it | Example |\n?| [To fill: information] | [To fill: source] | [To fill: example] |\n?| [To fill: information] | [To fill: source] | [To fill: example] |",
+        "Ligne par ligne.\n\n?| Information | Où vous la trouvez | Exemple |\n?| [À compléter : information] | [À compléter : source] | [À compléter : exemple] |\n?| [À compléter : information] | [À compléter : source] | [À compléter : exemple] |"),
+      tpl("t7", "The detail", "Le détail", "What you note, and the points to clarify", "Ce que vous notez, et les points à clarifier",
+        "You do not keep the same amount from each document. Here are my questions.\n\n?| Item | What you noted | My question |\n?| [To fill: item] | [To fill: what was noted] | [To fill: question] |\n?| [To fill: item] | [To fill: what was noted] | [To fill: question] |",
+        "Vous ne gardez pas la même quantité de chaque document. Voici mes questions.\n\n?| Élément | Ce que vous avez noté | Ma question |\n?| [À compléter : élément] | [À compléter : ce qui a été noté] | [À compléter : question] |\n?| [À compléter : élément] | [À compléter : ce qui a été noté] | [À compléter : question] |"),
+      tpl("t8", "What comes next", "La suite", "Keeping it up to date", "Tenir le travail à jour",
+        "I have not seen how the work changes when something new arrives.\n\n?| Question | What I saw |\n?| When something new arrives, who updates the work, and when? | — |\n?| Do you add a line, or replace one? | — |\n?| When the work is finished, what happens to it? | — |",
+        "Je n’ai pas vu comment le travail évolue quand du nouveau arrive.\n\n?| Question | Ce que j’ai vu |\n?| Quand du nouveau arrive, qui met le travail à jour, et quand ? | — |\n?| Ajoutez-vous une ligne, ou en remplacez-vous une ? | — |\n?| Quand le travail est terminé, que devient-il ? | — |"),
+      tpl("t9", "What comes next", "La suite", "Your priorities, and what comes next", "Vos priorités, et la suite",
+        "?| Question | What I assumed |\n?| Across all your work: which two or three things would you most like to make easier first, in order? | — |\n?| Could we look at [To fill: next topic] together at our next meeting? | — |",
+        "?| Question | Ce que j’ai supposé |\n?| Dans tout votre travail : quelles deux ou trois choses aimeriez-vous rendre plus faciles en premier, dans l’ordre ? | — |\n?| Pourrions-nous regarder ensemble [À compléter : le prochain sujet] lors de notre prochaine rencontre ? | — |")
+    ] },
+  { key: "business", name: "How the business works", hint: "Like the review for Sarah-Jeanne: 7 pages about the firm, the team and where it hurts. For an owner or manager.",
+    subtitle: "What I understand about your business so far", subtitleFr: "Ce que je comprends de votre entreprise jusqu’ici",
+    intro: "[To fill: first name], here is what I understood of how your business works. Please confirm or correct each line. This is a first draft that I will revise after our meetings, as needed.",
+    introFr: "[À compléter : prénom], voici ce que j’ai compris du fonctionnement de votre entreprise. Confirmez ou corrigez chaque ligne. C’est une première version, que je mettrai à jour après nos rencontres, au besoin.",
+    closing: "Thank you. Your answers will shape what we build first.", closingFr: "Merci. Vos réponses guideront ce que nous construirons en premier.",
+    cards: () => [
+      tpl("b1", "Start here", "Pour commencer", "Why I prepared this", "Pourquoi j’ai préparé ceci",
+        "[To fill: first name], thank you for the time you gave me on [To fill: date].\n\nThese pages describe what I understood of your business. Correct anything that is wrong, even small details.\n\n> How to answer: each table has a “Your answer” column. A few words are enough. You can also comment on a whole page.",
+        "[À compléter : prénom], merci pour le temps que vous m’avez accordé le [À compléter : date].\n\nCes pages décrivent ce que j’ai compris de votre entreprise. Corrigez tout ce qui est faux, même les petits détails.\n\n> Comment répondre : chaque tableau a une colonne « Votre réponse ». Quelques mots suffisent. Vous pouvez aussi commenter une page entière.",
+        "visual", "1"),
+      tpl("b2", "Start here", "Pour commencer", "The business and the people you help", "L’entreprise et les personnes que vous aidez",
+        "[To fill: who the business helps, and how, in two or three sentences.]\n\n?| What | What I understood |\n?| Who your clients are | [To fill] |\n?| How they find you | [To fill] |\n?| How many new clients a month | [To fill] |",
+        "[À compléter : qui l’entreprise aide, et comment, en deux ou trois phrases.]\n\n?| Quoi | Ce que j’ai compris |\n?| Qui sont vos clients | [À compléter] |\n?| Comment ils vous trouvent | [À compléter] |\n?| Combien de nouveaux clients par mois | [À compléter] |"),
+      tpl("b3", "How a file moves", "Le parcours d’un dossier", "A file, from first contact to the end", "Un dossier, du premier contact jusqu’à la fin",
+        "~ [To fill: who] First contact :: [To fill: how it arrives]\n~ [To fill: who] First call :: [To fill: what is checked]\n~? Is the file accepted? :: yes → [To fill: what happens] / no → [To fill: what happens]\n~ [To fill: who] Opening the file :: [To fill: detail]\n~ [To fill: who] The work on the file :: [To fill: detail]\n~ [To fill: who] Closing :: [To fill: detail]\n\n> To confirm: is a step missing, or is the order different?",
+        "~ [À compléter : qui] Premier contact :: [À compléter : comment il arrive]\n~ [À compléter : qui] Premier appel :: [À compléter : ce qui est vérifié]\n~? Le dossier est-il accepté ? :: oui → [À compléter : ce qui se passe] / non → [À compléter : ce qui se passe]\n~ [À compléter : qui] Ouverture du dossier :: [À compléter : détail]\n~ [À compléter : qui] Le travail sur le dossier :: [À compléter : détail]\n~ [À compléter : qui] Fermeture :: [À compléter : détail]\n\n> À confirmer : manque-t-il une étape, ou l’ordre est-il différent ?"),
+      tpl("b4", "How the team works", "L’équipe", "Who does what", "Qui fait quoi",
+        "?| Person | Role | What I understood they do |\n?| [To fill: name] | [To fill: role] | [To fill] |\n?| [To fill: name] | [To fill: role] | [To fill] |",
+        "?| Personne | Rôle | Ce que j’ai compris de son travail |\n?| [À compléter : nom] | [À compléter : rôle] | [À compléter] |\n?| [À compléter : nom] | [À compléter : rôle] | [À compléter] |"),
+      tpl("b5", "Where work is difficult", "Là où c’est difficile", "Where the work is heaviest today", "Là où le travail est le plus lourd aujourd’hui",
+        "?| Where | What I understood | What it costs |\n?| [To fill] | [To fill] | [To fill: time, money or risk] |\n?| [To fill] | [To fill] | [To fill: time, money or risk] |",
+        "?| Où | Ce que j’ai compris | Ce que ça coûte |\n?| [À compléter] | [À compléter] | [À compléter : temps, argent ou risque] |\n?| [À compléter] | [À compléter] | [À compléter : temps, argent ou risque] |"),
+      tpl("b6", "Where work is difficult", "Là où c’est difficile", "The tools you use", "Les outils que vous utilisez",
+        "?| Tool | What it is used for | What it cannot do |\n?| [To fill] | [To fill] | [To fill] |\n?| [To fill] | [To fill] | [To fill] |",
+        "?| Outil | À quoi il sert | Ce qu’il ne permet pas |\n?| [À compléter] | [À compléter] | [À compléter] |\n?| [À compléter] | [À compléter] | [À compléter] |"),
+      tpl("b7", "What we should clarify", "À clarifier", "Questions for our next meeting", "Questions pour notre prochaine rencontre",
+        "1. **Have I understood the team?** [To fill]\n2. **Where does the path differ?** [To fill]\n3. **What would make the biggest difference first?** Which two or three things would you like to make easier first, in order?\n4. **How many new clients do you take on each month?**",
+        "1. **Ai-je bien compris l’équipe ?** [À compléter]\n2. **Où le parcours diffère-t-il ?** [À compléter]\n3. **Qu’est-ce qui ferait la plus grande différence en premier ?** Quelles deux ou trois choses aimeriez-vous rendre plus faciles en premier, dans l’ordre ?\n4. **Combien de nouveaux clients acceptez-vous chaque mois ?**")
+    ] },
+  { key: "checkin", name: "Short check-in", hint: "3 pages: what I understood, what to confirm, and questions. For a quick follow-up after a meeting.",
+    subtitle: "After our meeting of [To fill: date]", subtitleFr: "Après notre rencontre du [À compléter : date]",
+    intro: "[To fill: first name], here is what I took away from our meeting. Please confirm or correct.", introFr: "[À compléter : prénom], voici ce que je retiens de notre rencontre. Confirmez ou corrigez.",
+    closing: "Thank you.", closingFr: "Merci.",
+    cards: () => [
+      tpl("k1", "Our meeting", "Notre rencontre", "What I understood", "Ce que j’ai compris",
+        "[To fill: two or three short paragraphs, in your own words.]", "[À compléter : deux ou trois courts paragraphes, dans vos mots.]"),
+      tpl("k2", "Our meeting", "Notre rencontre", "What I would like to confirm", "Ce que j’aimerais confirmer",
+        "?| Point | What I assumed |\n?| [To fill] | [To fill] |\n?| [To fill] | [To fill] |", "?| Point | Ce que j’ai supposé |\n?| [À compléter] | [À compléter] |\n?| [À compléter] | [À compléter] |"),
+      tpl("k3", "Next", "La suite", "Questions for next time", "Questions pour la prochaine fois",
+        "1. **[To fill: question]**\n2. **Which two or three things would you most like to make easier first, in order?**", "1. **[À compléter : question]**\n2. **Quelles deux ou trois choses aimeriez-vous rendre plus faciles en premier, dans l’ordre ?**")
+    ] }
+];
+export function reviewFromTemplate(key, o) {
+  o = o || {};
+  const t = REVIEW_TEMPLATES.find(x => x.key === key);
+  const stamp = Date.now().toString(36);
+  const base = emptyReview({ title: o.title || "", subtitle: t ? t.subtitle : "", reader: o.reader || "", lang: o.lang || "fr" });
+  if (!t) { base.cards = [tpl("c" + stamp, "Start here", "Pour commencer", "New page", "Nouvelle page", "Write here.", "Écrire ici.")]; base.lang = o.lang || "fr"; return base; }
+  return Object.assign(base, { subtitle: t.subtitle, subtitleFr: t.subtitleFr, titleFr: o.title || "", intro: t.intro, introFr: t.introFr, closing: t.closing, closingFr: t.closingFr, lang: o.lang || "fr",
+    cards: t.cards().map((c, i) => Object.assign(c, { id: c.id + stamp + i })) });
+}
+export function placeholdersLeft(review) {
+  const texts = [review.title, review.titleFr, review.subtitle, review.subtitleFr, review.intro, review.introFr, review.closing, review.closingFr];
+  (review.cards || []).forEach(c => texts.push(c.title, c.titleFr, c.body, c.bodyFr));
+  return texts.filter(t => PLACEHOLDER.test(String(t || ""))).length;
+}
+
 if (typeof window !== "undefined") {
-  window.ALIE_REVIEWS = { REVIEW_STATUS, FEEDBACK_STATES, FEEDBACK_KINDS, LAYOUTS, LIMITS, UI, parseBlocks, blockText, cardPlainText, emptyReview, normalizeReview, normalizeCode, newAccessCode, avatarFor, matchPerson, snapshotOf, snapshotCards, snapshotBlock, snapshotLangs, snapshotIn, revisionOpen, currentRevision, anchorStatus, applySuggestion, feedbackCounts, validateSubmission, cabinetMDraft, addCabinetMFrench, hasFrench, cardIn, reviewIn, feedbackLang, hashText };
+  window.ALIE_REVIEWS = { splitForTranslation, joinTranslation, tableSrc, listSrc, flowSrc, REVIEW_TEMPLATES, reviewFromTemplate, placeholdersLeft, PLACEHOLDER, REVIEW_STATUS, FEEDBACK_STATES, FEEDBACK_KINDS, LAYOUTS, LIMITS, UI, parseBlocks, blockText, cardPlainText, emptyReview, normalizeReview, normalizeCode, newAccessCode, avatarFor, matchPerson, snapshotOf, snapshotCards, snapshotBlock, snapshotLangs, snapshotIn, revisionOpen, currentRevision, anchorStatus, applySuggestion, feedbackCounts, validateSubmission, cabinetMDraft, addCabinetMFrench, hasFrench, cardIn, reviewIn, feedbackLang, hashText };
 }

@@ -3912,6 +3912,11 @@
   }
   function publishReview(p, r) {
     if (!r.cards.length) { toast("Add at least one page first.", true); return; }
+    var left = RV().placeholdersLeft ? RV().placeholdersLeft(r) : 0;
+    if (left && !r._fillOk) {
+      askConfirm("Some parts are not filled in", left + (left === 1 ? " place still says" : " places still say") + " “À compléter” or “To fill”. The reader would see them. Publish anyway?", { ok: "Publish anyway" }).then(function (y) { if (!y) return; r._fillOk = true; try { publishReview(p, r); } finally { delete r._fillOk; } });
+      return;
+    }
     var cur = reviewCurrent(r);
     askConfirm(cur ? "Publish revision " + (cur.n + 1) + "?" : "Publish this review?", cur ? "The current link stops working and a new link is created for the new revision. Earlier feedback keeps its quotes; anchors that no longer match are flagged, never moved." : "A fixed copy of the pages is frozen behind a new link. Later edits need a new revision.", { ok: "Publish" }).then(function (y) {
       if (!y) return;
@@ -3979,11 +3984,31 @@
     }
     return row;
   }
+  /* a new review starts from a template: every page already written in French and English, the parts to fill marked */
   function newReview(p) {
     var R = RV();
-    var r = /cabinet\s*m/i.test(p.name) ? R.cabinetMDraft() : R.emptyReview({ title: p.name, subtitle: "What I understand about your business so far", cards: REVIEW_SECTIONS.map(function (s, i) { return { id: uid(), section: s, title: "", body: "" }; }) });
-    p.reviews = p.reviews.concat([r]); touchPilot(p); save();
-    editReview(p, r, true);
+    var pick = { key: "task", reader: "", lang: "fr" };
+    sideDrawer("New review", function (body, close) {
+      body.appendChild(el("p", "note", "Pick a starting point. Every page comes written in French and English, with the parts to fill marked “À compléter”. Tables and diagrams open as simple forms, and one click translates your changes into the other language."));
+      var list = el("div", "rvtpls");
+      R.REVIEW_TEMPLATES.concat([{ key: "blank", name: "Blank", hint: "One empty page. Build it yourself." }]).forEach(function (t) {
+        var b = el("button", "rvtpl"); b.type = "button"; b.setAttribute("aria-pressed", String(pick.key === t.key));
+        b.appendChild(el("b", null, t.name)); b.appendChild(el("span", null, t.hint));
+        b.onclick = function () { pick.key = t.key; list.querySelectorAll(".rvtpl").forEach(function (x) { x.setAttribute("aria-pressed", "false"); }); b.setAttribute("aria-pressed", "true"); };
+        list.appendChild(b);
+      });
+      body.appendChild(fld("Starting point", list));
+      var r2 = el("div", "fld two");
+      r2.appendChild(fld("Written for", txtIn("", "Amélie", function (v) { pick.reader = v; })));
+      var ls = selIn([["fr", "French"], ["en", "English"]], "fr", function (v) { pick.lang = v; }); ls.className = "zselect wide";
+      r2.appendChild(fld("Opens in", ls));
+      body.appendChild(r2);
+      body.appendChild(drawerActs(function () {
+        var r = R.reviewFromTemplate(pick.key, { title: p.name, reader: pick.reader.trim(), lang: pick.lang });
+        p.reviews = p.reviews.concat([r]); touchPilot(p); close(); save();
+        editReview(p, r, true);
+      }, close));
+    }, { eyebrow: p.name.toUpperCase() });
   }
   function editReview(p, r, isNew) {
     var d = JSON.parse(JSON.stringify(r));

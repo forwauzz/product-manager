@@ -45,7 +45,7 @@ async function boot() {
   render();
   retryQueue();
   window.addEventListener("online", retryQueue);
-  if (preview) import("/review-edit.js").then(m => m.attach({ root, params, preview, esc, hooks, render, go, get lang() { return lang; }, get idx() { return idx; }, get cards() { return cards; }, setSnap(s) { snap = s; setLang(snapshotLangs(snap).indexOf(lang) !== -1 ? lang : snap.lang); if (idx > cards.length) idx = cards.length; } })).catch(() => {});
+  if (preview) import("/review-edit.js").then(m => m.attach({ root, params, preview, esc, hooks, render, go, get lang() { return lang; }, get idx() { return idx; }, get cards() { return cards; }, switchLang(l) { setLang(l); render(); }, setSnap(s) { snap = s; setLang(snapshotLangs(snap).indexOf(lang) !== -1 ? lang : snap.lang); if (idx > cards.length) idx = cards.length; } })).catch(() => {});
 }
 /* the whole experience follows the language: labels, pages, and the language a comment is filed under */
 function setLang(l) {

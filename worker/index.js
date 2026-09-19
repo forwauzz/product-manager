@@ -186,6 +186,28 @@ export default {
       if (!(await calendarConnected(env))) return jsonResponse(409, { ok: false, error: "Connect Google Calendar first." });
       try { return jsonResponse(200, await calendarPush(env, body, url.origin)); } catch (e) { return jsonResponse(500, { ok: false, error: e.message }); }
     }
+    /* machine translation for the review editor: Cloudflare's own model, no outside AI account. Signed-in only. */
+    if (path === "/api/translate" && request.method === "POST") {
+      if (!authed) return jsonResponse(401, { error: "Sign in first." });
+      let body = {};
+      try { body = await request.json(); } catch (_) { return jsonResponse(400, { error: "Body must be JSON." }); }
+      if (!env.AI) return jsonResponse(501, { error: "Translation is not set up on this server." });
+      const from = body.from === "fr" ? "fr" : "en", to = body.to === "fr" ? "fr" : "en";
+      if (from === to) return jsonResponse(400, { error: "Pick two different languages." });
+      const texts = (Array.isArray(body.texts) ? body.texts : []).slice(0, 40).map(t => String(t == null ? "" : t).slice(0, 3000));
+      const out = new Array(texts.length).fill(null);
+      let next = 0;
+      const lane = async () => {
+        while (next < texts.length) {
+          const i = next++, t = texts[i];
+          if (!t.trim()) { out[i] = t; continue; }
+          try { const r = await env.AI.run("@cf/meta/m2m100-1.2b", { text: t, source_lang: from, target_lang: to }); out[i] = r && typeof r.translated_text === "string" && r.translated_text.trim() ? r.translated_text.trim() : null; }
+          catch (_) { out[i] = null; }
+        }
+      };
+      await Promise.all([0, 1, 2, 3, 4, 5].map(lane));
+      return jsonResponse(200, { texts: out.map((x, i) => x === null ? texts[i] : x), failed: out.filter(x => x === null).length });
+    }
     if (path === "/api/drive/push" && request.method === "POST") {
       if (!authed) return jsonResponse(401, { error: "Sign in first." });
       let body = {};

@@ -16,6 +16,7 @@
       "database_id": "e13f43ef-b831-47aa-913c-3224eef3b534"
     }
   ],
+  "ai": { "binding": "AI" },
   "triggers": { "crons": ["*/10 * * * *"] },
   "version_metadata": { "binding": "CF_VERSION_METADATA" },
   "vars": {
