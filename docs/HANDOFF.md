@@ -128,8 +128,10 @@ Package publication freezes its welcome copy and guide membership/order; guide a
 
 86 automated tests passed, including atomic package publication, stale writes, removal/reordering, public write rejection, unpublished guide filtering and isolation from other roles. Browser checks verified the reference-style cover, FR/EN switching, numbered reading navigation, remove/save with unchanged public contents, re-add, move up/down, and successful publication. Original guide selection/order was restored after verification.
 
-## Accepted ALIE cover designs
+## Current roles and ALIE cover designs
 
-The shared package covers are now generic ALIE Academy, with no firm name in the cover title or welcome copy. Receptionist uses Quiet Editorial, Administrator uses Soft Horizon, and the single combined Secretary & Assistant role uses Guided Notebook. The combined role keeps the canonical `assistant` ID and existing share URLs; `secretary` is an alias to that same package, not a second role or copied guide list. The French label is Secrétaire et adjoint·e.
+There are exactly two user-facing roles: **Receptionist** (Guided Notebook) and **Admin** (Soft Horizon). Secretary and Assistant are synonyms for Receptionist, not separate role packages. All six previously assigned Assistant guides already belong to the seven-guide Receptionist package; published and draft selections were checked before consolidation.
 
-All three designs are responsive HTML/CSS. Their guide previews and numbered navigation use the package's actual published items. Welcome text remains editable in the package editor, and existing published and draft guide selections were preserved during the branding update. The accepted concept images are retained in `design/academy-cover-concepts`.
+The canonical URLs remain `#role/receptionist` and `#role/administrator`. Old `assistant` and `secretary` URLs and saved preferences now resolve to Receptionist; `admin` is an alias for Administrator. The editor and public selector show only the two roles. No guide was deleted, and legacy package records remain retained internally for history. Quiet Editorial remains a saved design concept and is not assigned to a third role.
+
+All covers use generic ALIE Academy branding. 87 tests passed, including legacy-link resolution and package isolation. Browser verification confirmed the two-role selector and the seven-guide Receptionist package through an old Secretary link. Preview deployment only.

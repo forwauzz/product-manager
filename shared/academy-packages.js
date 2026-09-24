@@ -1,11 +1,11 @@
-import {ACADEMY_ROLES,roleGroups,canonicalRole} from './academy-paths.js';
+import {ACADEMY_ROLES,roleGroups,canonicalRole,normalizeRolePaths} from './academy-paths.js';
 const copy=value=>JSON.parse(JSON.stringify(value));
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
 const text=(value,max)=>String(value||'').trim().slice(0,max);
 function defaults(role,records){
   const r=ACADEMY_ROLES.find(r=>r.id===role);
   if(!r)fail(404,'Role package not found.');
-  const guides=records.filter(g=>g.kind==='guide'&&g.published).map(g=>({...g,rolePaths:g.published.rolePaths||[],locales:g.published.locales}));
+  const guides=records.filter(g=>g.kind==='guide'&&g.published).map(g=>({...g,rolePaths:normalizeRolePaths(g.published.rolePaths||[]),locales:g.published.locales}));
   const items=roleGroups(guides,role).flatMap(s=>s.guides.map(g=>g.id));
   const locales={
     en:{title:'Your day, made simpler.',subtitle:'Practical guidance for your everyday work.',intro:'Welcome. This guide walks you through the appointment system, one task at a time. Start at the beginning or choose an item from the menu.',preparedBy:'ALIE'},
