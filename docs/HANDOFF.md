@@ -103,3 +103,16 @@ Review the staging experience and the customer-facing wording with the team. Pro
 A production D1 export was attempted but the export endpoint rejected its authorization. A read-only SQL snapshot of the pilot-state row was obtained locally instead. That snapshot is not a complete database backup and is excluded from Git and the documentation archive. A complete verified backup remains a production-rollout prerequisite.
 
 No automatic Drive synchronization for this knowledge store has been added. ZIP export provides a portable copy; the Academy's published content remains in the application.
+
+
+## Academy role paths — 24 September 2026
+
+The Academy now offers All guides, Receptionist (7 guides), Assistant (6 guides), and Administrator (11 guides). Role selection is remembered in the browser on that device and can also be shared via `#role/receptionist`, `#role/assistant`, or `#role/administrator`. These are suggested reading paths, not app permissions or confirmed job descriptions. Client-facing guides are included so staff can understand the client's booking and follow-up experience.
+
+Guides are grouped into Get started, Handle a request, Prepare for the appointment, and Handle changes, in that order. Each guide can be reused by several roles, with a different section and position for each. Search and topic filtering respect the selected role; All guides clears the role/topic scope. Articles include Back to my role and Next links. No courses, tracking, accounts, or duplicate guide content were introduced.
+
+To maintain a path, open its guide in the internal editor and use **Roles & reading order**. Select the applicable roles, workflow section, and position (1–999; smaller numbers appear first). Save the draft, then publish through the existing bilingual review flow. Role changes remain private until publication. Restoring an earlier revision restores its role assignments to the draft, leaving the current public version intact.
+
+Initial assignments live in `booking/role-paths.mjs`. The one-time preview updater backs up records locally and preserves existing public wording and any unpublished editorial draft. Do not rerun a setup script to replace subsequent editorial decisions.
+
+Verification: 84 automated tests passed, including publication isolation, revision restoration, invalid role metadata, shared guides and ordering. Browser checks covered FR/EN paths, role persistence after returning to the base URL, role-scoped search, All guides, next-guide links, editor save, and a 390 px mobile layout without horizontal page overflow. Changes were deployed only to the knowledge preview.

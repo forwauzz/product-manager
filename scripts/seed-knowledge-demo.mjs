@@ -1,3 +1,4 @@
+import {bookingRolePaths} from '../docs/booking/role-paths.mjs';
 import fs from 'node:fs/promises';import path from 'node:path';
 import {guides,feature} from '../docs/booking/content.mjs';
 const target=process.argv[2]||'http://localhost:4188';
@@ -14,7 +15,7 @@ async function upsert(r){const old=existing.find(x=>x.kind===r.kind&&x.title===r
 await upsert({...feature,screenshots:files.map(name=>({assetId:assets[name].id,title:name.replace(/-(fr|en)\.jpg$/,'').replaceAll('-',' '),alt:name.replaceAll('-',' ').replace('.jpg',''),language:name.includes('-fr.')?'fr':'en',environment:'Isolated local demo',capturedAt:'2026-09-24',source:'cabinet-m-intake / local capture',version:'5f65b55 + isolated UI fixes'}))});
 await fs.mkdir('docs/booking/guides',{recursive:true});
 for(const g of guides){const locales={};for(const l of ['en','fr']){const [title,summary,body]=g[l];locales[l]={title,summary,body:imagePaths(body)+`\n\n---\n\n${l==='en'?'Screenshots: local demonstration, 24 September 2026. All client details are fictional. Your available options depend on your role and enabled modules.':'Captures : démonstration locale, 24 septembre 2026. Tous les renseignements clients sont fictifs. Les options dépendent de votre rôle et des modules activés.'}`,reviewed:true};await fs.writeFile(`docs/booking/guides/${g.slug}.${l}.md`,`# ${title}\n\n${summary}\n\n${body.replaceAll('screens/','../screens/')}\n`);}
-let r=await upsert({kind:'guide',title:g.en[0],featureId:feature.featureId,topic:['book-call','leave-message','change-call'].includes(g.slug)?'Getting started / Premiers pas':['team-calendar','availability','manual-booking','email-status'].includes(g.slug)?'Reception / Réception':'Configuration / Configuration',locales,pilotIds:['p_mtx7wt04']});
+let r=await upsert({kind:'guide',rolePaths:bookingRolePaths[g.slug]||[],title:g.en[0],featureId:feature.featureId,topic:['book-call','leave-message','change-call'].includes(g.slug)?'Getting started / Premiers pas':['team-calendar','availability','manual-booking','email-status'].includes(g.slug)?'Reception / Réception':'Configuration / Configuration',locales,pilotIds:['p_mtx7wt04']});
 if(!r.locales.en.reviewed||!r.locales.fr.reviewed){r.locales.en.reviewed=true;r.locales.fr.reviewed=true;r=await api('/api/kb/records/'+r.id,r,'PUT');}
 await api('/api/kb/records/'+r.id+'/publish',{version:r.version,confirmPublic:true});
 }

@@ -1,3 +1,4 @@
+import {normalizeRolePaths} from './academy-paths.js';
 /* Knowledge records are isolated from the pilot state. Publication freezes only reviewed guide text. */
 export const SECTIONS = ['overview', 'workflow', 'technical', 'availability'];
 export const LIMIT = 300000;
@@ -17,6 +18,7 @@ export function cleanRecord(input, old) {
   if (old && old.kind !== input.kind) fail(400, 'Record type cannot change.');
   for(const [name,value] of [['pilotIds',input.pilotIds],['areas',input.meta?.areas],['screenshots',input.screenshots]])if(value!==undefined&&!Array.isArray(value))fail(400,name+' must be a list.');
   const r = { id: old?.id || 'kb_' + crypto.randomUUID(), kind: input.kind, title: str(input.title, 180).trim(), featureId: str(input.featureId,100), topic: str(input.topic,100), pilotIds: (input.pilotIds || []).slice(0,30).map(x=>str(x,100)), updatedAt: new Date().toISOString(), sections: {}, locales: {}, meta: {}, screenshots: [], published: old?.published || null, revisions: old?.revisions || [] };
+  r.rolePaths = r.kind === 'guide' ? normalizeRolePaths(input.rolePaths ?? old?.rolePaths ?? []) : [];
   if (!r.title) fail(400, 'A title is required.');
   for (const s of SECTIONS) r.sections[s] = str(input.sections?.[s], LIMIT);
   for (const k of ['owner','build','rollout','outcome','verifiedAt','environment','repository']) r.meta[k] = str(input.meta?.[k],500);
@@ -35,7 +37,7 @@ export function cleanRecord(input, old) {
 function publicGuide(r, detail = true) {
   const p = r.published;
   if (r.kind !== 'guide' || !p) return null;
-  return { id: r.id, topic: p.topic, publishedAt: p.publishedAt, revision: p.revision, locales: Object.fromEntries(['en','fr'].map(l=>[l, detail ? {title:p.locales[l].title,summary:p.locales[l].summary,body:p.locales[l].body} : {title:p.locales[l].title,summary:p.locales[l].summary,thumbnail:assetIds(p.locales[l].body)[0] ? '/api/kb/assets/'+assetIds(p.locales[l].body)[0] : null}])) };
+  return { id: r.id, topic: p.topic, rolePaths: clone(p.rolePaths || []), publishedAt: p.publishedAt, revision: p.revision, locales: Object.fromEntries(['en','fr'].map(l=>[l, detail ? {title:p.locales[l].title,summary:p.locales[l].summary,body:p.locales[l].body} : {title:p.locales[l].title,summary:p.locales[l].summary,thumbnail:assetIds(p.locales[l].body)[0] ? '/api/kb/assets/'+assetIds(p.locales[l].body)[0] : null}])) };
 }
 export async function handleKnowledge({ method, path, body, publicOnly = false }, store) {
   try {
@@ -71,7 +73,7 @@ export async function handleKnowledge({ method, path, body, publicOnly = false }
       for (const a of assetIds(old.locales.en.body + '\n' + old.locales.fr.body)) if (!await store.hasAsset(a)) fail(400,'A referenced image is missing.');
       const r = clone(old);
       const revision = (r.revisions.at(-1)?.revision || 0) + 1;
-      r.published = {revision, topic:r.topic, publishedAt:new Date().toISOString(), locales:clone(r.locales)};
+      r.published = {revision, topic:r.topic, rolePaths:clone(r.rolePaths || []), publishedAt:new Date().toISOString(), locales:clone(r.locales)};
       r.revisions.push(clone(r.published)); r.revisions = r.revisions.slice(-30);
       while(r.revisions.length>1&&new TextEncoder().encode(JSON.stringify(r)).length>1500000)r.revisions.shift();
       if(new TextEncoder().encode(JSON.stringify(r)).length>1500000)fail(413,'This guide is too large to publish. Split it into shorter guides.');
@@ -80,7 +82,7 @@ export async function handleKnowledge({ method, path, body, publicOnly = false }
     if (method === 'POST' && parts[2] === 'unpublish') { const r=clone(old); r.published=null; return {status:200,body:await store.put(r,body.version)}; }
     if (method === 'POST' && parts[2] === 'restore') {
       const rev = old.revisions.find(x=>x.revision === Number(body.revision)); if (!rev) fail(404,'Revision not found.');
-      const r=clone(old); r.locales=clone(rev.locales); r.topic=rev.topic; for(const l of ['en','fr']) r.locales[l].reviewed=false;
+      const r=clone(old); r.locales=clone(rev.locales); r.topic=rev.topic; r.rolePaths=clone(rev.rolePaths || []); for(const l of ['en','fr']) r.locales[l].reviewed=false;
       return {status:200,body:await store.put(r,body.version)};
     }
     fail(405,'Action not supported.');
