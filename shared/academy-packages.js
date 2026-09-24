@@ -1,4 +1,4 @@
-import {ACADEMY_ROLES,roleGroups} from './academy-paths.js';
+import {ACADEMY_ROLES,roleGroups,canonicalRole} from './academy-paths.js';
 const copy=value=>JSON.parse(JSON.stringify(value));
 const fail=(status,message)=>{throw Object.assign(new Error(message),{status});};
 const text=(value,max)=>String(value||'').trim().slice(0,max);
@@ -8,8 +8,8 @@ function defaults(role,records){
   const guides=records.filter(g=>g.kind==='guide'&&g.published).map(g=>({...g,rolePaths:g.published.rolePaths||[],locales:g.published.locales}));
   const items=roleGroups(guides,role).flatMap(s=>s.guides.map(g=>g.id));
   const locales={
-    en:{title:'Le Cabinet M',subtitle:r.en+' · Your appointment guide',intro:'Welcome. This guide walks you through the appointment system, one task at a time. Start at the beginning or choose an item from the menu.',preparedBy:'ALIE'},
-    fr:{title:'Le Cabinet M',subtitle:r.fr+' · Votre guide des rendez-vous',intro:'Bienvenue. Ce guide vous accompagne dans le système de rendez-vous, une tâche à la fois. Commencez au début ou choisissez un élément dans le menu.',preparedBy:'ALIE'},
+    en:{title:'Your day, made simpler.',subtitle:'Practical guidance for your everyday work.',intro:'Welcome. This guide walks you through the appointment system, one task at a time. Start at the beginning or choose an item from the menu.',preparedBy:'ALIE'},
+    fr:{title:'Votre quotidien, en plus simple.',subtitle:'Des guides pratiques pour votre travail au quotidien.',intro:'Bienvenue. Ce guide vous accompagne dans le système de rendez-vous, une tâche à la fois. Commencez au début ou choisissez un élément dans le menu.',preparedBy:'ALIE'},
   };
   const publishedAt=guides.map(g=>g.published.publishedAt).sort().at(-1)||null;
   const published={role,locales:copy(locales),items:[...items],revision:0,publishedAt};
@@ -22,7 +22,8 @@ function publicPackage(record,records){
   return {role:record.role,locales:copy(p.locales),items:p.items.filter(id=>available.has(id)),revision:p.revision,publishedAt:p.publishedAt};
 }
 export async function packageRequest({method,path,body,publicOnly},store){
-  const [,role,action,...extra]=path.split('/').filter(Boolean);
+  const [,requestedRole,action,...extra]=path.split('/').filter(Boolean);
+  const role=canonicalRole(requestedRole);
   if(extra.length||!ACADEMY_ROLES.some(r=>r.id===role))fail(404,'Role package not found.');
   const records=await store.list(),old=await store.get('kb_package_'+role)||defaults(role,records);
   if(publicOnly){

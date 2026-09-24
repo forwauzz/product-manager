@@ -127,3 +127,9 @@ Open **Knowledge → Role packages**, select Receptionist, Assistant or Administ
 Package publication freezes its welcome copy and guide membership/order; guide articles retain their own publication lifecycle. Unpublishing a guide hides it from packages. Guides are never duplicated. Package records share the isolated knowledge store with compare-and-swap protection, with no schema migration or pilot-record change. Current package content is editable; no user progress, account requirement or permissions model has been added.
 
 86 automated tests passed, including atomic package publication, stale writes, removal/reordering, public write rejection, unpublished guide filtering and isolation from other roles. Browser checks verified the reference-style cover, FR/EN switching, numbered reading navigation, remove/save with unchanged public contents, re-add, move up/down, and successful publication. Original guide selection/order was restored after verification.
+
+## Accepted ALIE cover designs
+
+The shared package covers are now generic ALIE Academy, with no firm name in the cover title or welcome copy. Receptionist uses Quiet Editorial, Administrator uses Soft Horizon, and the single combined Secretary & Assistant role uses Guided Notebook. The combined role keeps the canonical `assistant` ID and existing share URLs; `secretary` is an alias to that same package, not a second role or copied guide list. The French label is Secrétaire et adjoint·e.
+
+All three designs are responsive HTML/CSS. Their guide previews and numbered navigation use the package's actual published items. Welcome text remains editable in the package editor, and existing published and draft guide selections were preserved during the branding update. The accepted concept images are retained in `design/academy-cover-concepts`.

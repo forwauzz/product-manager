@@ -1,7 +1,7 @@
 export const ACADEMY_ROLES = [
-  {id:'receptionist',en:'Receptionist',fr:'Réceptionniste'},
-  {id:'assistant',en:'Assistant',fr:'Adjoint·e'},
-  {id:'administrator',en:'Administrator',fr:'Administrateur·rice'},
+  {id:'receptionist',en:'Receptionist',fr:'Réceptionniste',design:'editorial'},
+  {id:'assistant',en:'Secretary & Assistant',fr:'Secrétaire et adjoint·e',design:'notebook'},
+  {id:'administrator',en:'Administrator',fr:'Administrateur·rice',design:'horizon'},
 ];
 export const ACADEMY_STAGES = [
   {id:'start',en:'Get started',fr:'Bien démarrer'},
@@ -22,3 +22,5 @@ export function normalizeRolePaths(value = []) {
 export function roleGroups(guides, role, language = 'en') {
   return ACADEMY_STAGES.map(stage=>({...stage,guides:guides.filter(g=>g.rolePaths?.some(p=>p.role===role&&p.stage===stage.id)).sort((a,b)=>a.rolePaths.find(p=>p.role===role).order-b.rolePaths.find(p=>p.role===role).order || a.locales[language].title.localeCompare(b.locales[language].title) || a.id.localeCompare(b.id))})).filter(s=>s.guides.length);
 }
+
+export const canonicalRole = role => role === 'secretary' ? 'assistant' : role;

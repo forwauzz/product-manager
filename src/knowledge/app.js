@@ -1,11 +1,11 @@
 import {installPackages} from './package-ui.js';
-import {ACADEMY_ROLES,ACADEMY_STAGES,roleGroups} from '../../shared/academy-paths.js';
+import {ACADEMY_ROLES,ACADEMY_STAGES,roleGroups,canonicalRole} from '../../shared/academy-paths.js';
 import './app.css';
 import {markdown,diagrams,safeHref} from './render.js';
 import JSZip from 'jszip';
 const app=document.querySelector('#app'),isAcademy=!!document.body.dataset.academy;
 let lang=localStorage.getItem('academy-language')||'fr',records=[],catalog={features:[],pilots:[]},query='',area='',includeChildren=false,academyTopics=[],active=null,editing=false,dirty=false;
-let academyRole=localStorage.getItem('academy-role')||'all';
+let academyRole=canonicalRole(localStorage.getItem('academy-role')||'all');
 if(!ACADEMY_ROLES.some(r=>r.id===academyRole))academyRole='all';
 const labels={overview:'Overview',workflow:'How it works',screens:'Screens',technical:'Technical details',availability:'Availability',guides:'Academy guides'};
 const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
@@ -113,7 +113,7 @@ function academyCards(rows) {
 async function academy(){
   const parts=location.hash.split('/');
   if(parts[0]==='#role'){
-    academyRole=ACADEMY_ROLES.some(r=>r.id===parts[1])?parts[1]:'all';
+    academyRole=ACADEMY_ROLES.some(r=>r.id===canonicalRole(parts[1]))?canonicalRole(parts[1]):'all';
     localStorage.setItem('academy-role',academyRole);
   }
   if(parts[0]==='#topic')academyRole='all';
@@ -142,7 +142,7 @@ async function academy(){
   };filter();$('#search').oninput=filter;
 }
 async function reload(){records=await api('/api/kb/records');}
-async function render(){try{if(isAcademy)return await academy();const parts=location.hash.replace(/^#/,'').split('/');if(parts[0]==='packages')await editPackage(parts[1]||'receptionist');else if(parts[0]==='feature')feature(decodeURIComponent(parts[1]),parts[2]);else if(parts[0]==='guide'){active=structuredClone(records.find(r=>r.id===parts[1]));if(!active)throw new Error('Guide not found.');editGuide('en');}else if(parts[0]==='guides')guides();else library();}catch(e){shell(`<div class="empty"><h2>Unable to open this page</h2><p>${esc(e.message)}</p>${link('Back to the library','#','button')}</div>`);}}
+async function render(){try{if(isAcademy)return await academy();const parts=location.hash.replace(/^#/,'').split('/');if(parts[0]==='packages')await editPackage(canonicalRole(parts[1]||'receptionist'));else if(parts[0]==='feature')feature(decodeURIComponent(parts[1]),parts[2]);else if(parts[0]==='guide'){active=structuredClone(records.find(r=>r.id===parts[1]));if(!active)throw new Error('Guide not found.');editGuide('en');}else if(parts[0]==='guides')guides();else library();}catch(e){shell(`<div class="empty"><h2>Unable to open this page</h2><p>${esc(e.message)}</p>${link('Back to the library','#','button')}</div>`);}}
 const {renderPackage,editPackage}=installPackages({api,esc,t,date,link,button,field,shell,markdown,diagrams,lightbox,notice,action,ask,roles:ACADEMY_ROLES,$,$$,getLang:()=>lang,setLang:value=>{lang=value;localStorage.setItem('academy-language',lang);document.documentElement.lang=lang;render();},setDirty:value=>dirty=value,getDirty:()=>dirty,getRecords:()=>records});
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 document.addEventListener('click',async e=>{const a=e.target.closest('a');if(!a||a.hasAttribute('data-lang'))return;if(isAcademy&&a.getAttribute('href')==='#role/all'&&location.hash==='#role/all'){e.preventDefault();render();return;}if(dirty){e.preventDefault();e.stopImmediatePropagation();if(!await ask('Leave this editor and discard unsaved changes?'))return;dirty=false;location.href=a.href;}},true);

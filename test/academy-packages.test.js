@@ -40,3 +40,11 @@ test('packages reject invalid references and public writes; unpublishing a guide
   assert.deepEqual((await call('GET','/packages/receptionist',null,true)).body.items,['kb_two']);
   assert.equal((await call('POST','/packages/receptionist/publish',{version:p.version,confirmPublic:true})).status,400);
 });
+
+test('secretary and assistant resolve to the same package and saved guide selection',async()=>{
+  const {call}=setup();let p=(await call('GET','/packages/secretary')).body;
+  assert.equal(p.role,'assistant');assert.equal(p.id,'kb_package_assistant');
+  p.items=['kb_two'];p=(await call('PUT','/packages/secretary',p)).body;
+  await call('POST','/packages/secretary/publish',{version:p.version,confirmPublic:true});
+  assert.deepEqual((await call('GET','/packages/assistant',null,true)).body,(await call('GET','/packages/secretary',null,true)).body);
+});
