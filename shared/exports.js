@@ -92,6 +92,47 @@ export function pilotMarkdown(S, p, when) {
     if (p.nextTouch && (p.nextTouch.date || p.nextTouch.note)) md += `**Next touch.** ${[p.nextTouch.date, p.nextTouch.note].filter(Boolean).join(" · ")}\n\n`;
     if ((p.people || []).length) md += `**People.**\n\n${p.people.map(x => `- ${x.name}${x.role ? " · " + x.role : ""} · ${x.side}${x.note ? " · " + x.note : ""}`).join("\n")}\n\n`;
   }
+  /* main pains: what each person says hurts most, in their own order and words */
+  const pains = (p.pains || []).slice().sort((a, b) => (a.order || 99) - (b.order || 99) || a.created - b.created);
+  if (pains.length) {
+    md += `## Main pains, by role (${pains.length})\n\n`;
+    const painNames = [];
+    pains.forEach(x => { if (painNames.indexOf(x.name) === -1) painNames.push(x.name); });
+    painNames.forEach(nm => {
+      const mine = pains.filter(x => x.name === nm);
+      md += `**${nm}${mine[0].role ? " · " + mine[0].role : ""}**\n\n`;
+      mine.forEach(x => {
+        const lk = x.links || {};
+        const links = [(lk.problems || []).length ? (lk.problems || []).length + " problem(s)" : "", (lk.requests || []).length ? (lk.requests || []).length + " request(s)" : "", (lk.features || []).length ? (lk.features || []).length + " in Work" : ""].filter(Boolean).join(", ");
+        md += `${x.order || "-"}. ${x.text}${x.words && x.words !== x.text ? " — « " + x.words + " »" : ""}${links ? " · linked: " + links : ""}\n`;
+      });
+      if (mine[0].source) md += `\n_${mine[0].source}_\n`;
+      md += "\n";
+    });
+  }
+  /* client reviews: the pages the firm was asked to confirm, and what came back */
+  const reviews = (p.reviews || []).filter(r => r.status !== "Disabled");
+  if (reviews.length) {
+    md += `## Client reviews (${reviews.length})\n\n`;
+    reviews.forEach(r => {
+      const cur = (r.revisions || [])[(r.revisions || []).length - 1];
+      md += `### ${r.subtitle || r.title}\n\n- Status: ${r.status}${cur ? " · revision " + cur.n + " published " + String(cur.publishedAt || "").slice(0, 10) : " · never shared"}\n- Written for: ${r.reader || "—"} · ${r.code ? "opens with an access code" : "no access code"}\n- Pages: ${(r.cards || []).length}\n\n`;
+      (r.cards || []).forEach((c, i) => {
+        const rows = String(c.body || "").split("\n").filter(l => l.indexOf("?|") === 0).slice(1);
+        md += `**${i + 1}. ${c.title}**${rows.length ? " — " + rows.length + " line(s) to confirm" : ""}\n`;
+        rows.forEach(l => { md += "  - " + l.replace(/^\?\|\s*/, "").replace(/\s*\|\s*$/, "").replace(/\s*\|\s*/g, " → ") + "\n"; });
+        md += "\n";
+      });
+      const fb = (r.feedback || []).filter(f => f.kind !== "finish");
+      md += `**What came back (${fb.length})**\n\n`;
+      if (!fb.length) md += "- nothing yet\n";
+      fb.forEach(f => {
+        const card = (r.cards || []).find(c => c.id === f.card);
+        md += `- ${f.name || "unnamed"} · ${new Date(f.created).toISOString().slice(0, 10)} · ${f.state}${card ? " · on “" + card.title + "”" : ""}${f.quote ? " · on « " + String(f.quote).slice(0, 80) + " »" : ""}: ${plainText(f.text || f.suggestion || "")}\n`;
+      });
+      md += "\n";
+    });
+  }
   if (sessions.length) {
     md += `## Sessions (${sessions.length})\n\n`;
     sessions.forEach(s2 => {
