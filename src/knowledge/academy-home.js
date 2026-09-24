@@ -1,0 +1,26 @@
+import receptionArtwork from './assets/academy-receptionist.png';
+import adminArtwork from './assets/academy-admin.png';
+
+export function installAcademyHome({app,esc,t,$,$$,cards,getLang,setLang}){
+  let query='';
+  const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  return function renderAcademyHome(guides){
+    const lang=getLang();
+    const searchIcon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.8"/><path d="m16 16 5 5"/></svg>';
+    const adminSymbols='<svg viewBox="0 0 180 64" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="35" cy="19" r="8"/><circle cx="14" cy="25" r="6"/><circle cx="56" cy="25" r="6"/><path d="M20 52v-6c0-18 30-18 30 0v6zM2 51v-7c0-8 7-13 15-10M68 51v-7c0-8-7-13-15-10M90 5v52"/><path d="m140 7 5 7 9-1 3 8 8 5-3 9 3 8-8 5-3 8-9-1-5 7-7-5-9 1-3-8-8-5 3-8-3-9 8-5 3-8 9 1z"/><circle cx="139" cy="34" r="10"/></svg>';
+    app.innerHTML=`<div class="academy-home"><header class="academy-home-header"><a href="#home" class="academy-home-brand" aria-label="${t('ALIE Academy home','Accueil ALIE Academy')}">ALIE<small>ACADEMY</small></a><nav aria-label="${t('Main navigation','Navigation principale')}"><a href="#role/all">${t('All guides','Tous les guides')}</a><span class="home-header-divider" aria-hidden="true"></span><div class="home-languages" aria-label="${t('Language','Langue')}">${['fr','en'].map(l=>`<button data-home-language="${l}" aria-pressed="${l===lang}" lang="${l}">${l==='fr'?'Français':'English'}</button>`).join('')}</div></nav></header><main class="academy-home-main"><section class="academy-home-hero"><h1>${t('Welcome to ALIE Academy','Bienvenue dans ALIE Academy')}</h1><p>${t('Clear guides for your everyday work.','Des guides clairs pour votre travail au quotidien.')}</p><form class="academy-home-search" role="search">${searchIcon}<input type="search" id="home-search" value="${esc(query)}" placeholder="${t('What would you like to learn?','Que souhaitez-vous apprendre ?')}" aria-label="${t('Search all guides','Rechercher dans tous les guides')}"></form></section><section id="home-roles" aria-labelledby="home-roles-title"><div class="home-section-title"><h2 id="home-roles-title">${t('Start with your role','Commencez par votre rôle')}</h2><p>${t('Follow a guided path, or explore at your own pace.','Suivez un parcours guidé ou explorez à votre rythme.')}</p></div><div class="home-role-grid"><a href="#role/receptionist" class="home-role-card reception"><div class="home-role-art"><img src="${new URL(receptionArtwork,import.meta.url).href}" width="1984" height="800" alt="" decoding="async" fetchpriority="high"></div><div class="home-role-copy"><h3>${t('Receptionist','Réceptionniste')}</h3><p>${t('Manage appointments, requests and follow-ups.','Gérez les rendez-vous, les demandes et les suivis.')}</p><span>${t('Open your guide','Ouvrir votre guide')} <span aria-hidden="true">→</span></span></div></a><a href="#role/administrator" class="home-role-card admin"><div class="home-role-art"><img src="${new URL(adminArtwork,import.meta.url).href}" width="1984" height="800" alt="" decoding="async"><div class="home-admin-symbols">${adminSymbols}</div></div><div class="home-role-copy"><h3>${t('Admin','Administration')}</h3><p>${t('Set up your workspace, team and preferences.','Configurez votre espace, votre équipe et vos préférences.')}</p><span>${t('Open your guide','Ouvrir votre guide')} <span aria-hidden="true">→</span></span></div></a></div><p class="home-browse"><a href="#role/all">${t('Browse all guides','Parcourir tous les guides')} →</a></p></section><section id="home-results" aria-label="${t('Search results','Résultats de recherche')}" hidden><div class="home-results-heading"><h2>${t('Search results','Résultats de recherche')}</h2><button id="home-clear">${t('Clear search','Effacer la recherche')}</button></div><p id="home-result-count" role="status" aria-live="polite"></p><div id="home-result-list"></div></section></main><footer class="academy-home-footer"><span>ALIE Academy</span><span>${t('Learn at your own pace.','Apprenez à votre rythme.')}</span></footer></div>`;
+    const filter=()=>{
+      query=$('#home-search').value;const q=normalize(query.trim());
+      $('#home-roles').hidden=!!q;$('#home-results').hidden=!q;
+      if(!q)return;
+      const matches=guides.filter(g=>normalize(g.locales[lang].title+' '+g.locales[lang].summary+' '+g.topic).includes(q));
+      $('#home-result-count').textContent=matches.length+' '+t(matches.length===1?'guide found':'guides found',matches.length===1?'guide trouvé':'guides trouvés');
+      $('#home-result-list').innerHTML=matches.length?cards(matches):`<div class="empty"><h3>${t('No matching guides','Aucun guide correspondant')}</h3><p>${t('Try another word, or clear your search to choose a role.','Essayez un autre mot ou effacez la recherche pour choisir un rôle.')}</p></div>`;
+    };
+    $('#home-search').oninput=filter;
+    $('.academy-home-search').onsubmit=e=>{e.preventDefault();filter();};
+    $('#home-clear').onclick=()=>{$('#home-search').value='';filter();$('#home-search').focus();};
+    $$('[data-home-language]').forEach(b=>b.onclick=()=>setLang(b.dataset.homeLanguage));
+    filter();
+  };
+}

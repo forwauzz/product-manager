@@ -17,9 +17,9 @@ export function installPackages(ctx){
     shell(body,'guides',role[lang]);
     $('.shell').classList.add(guide?'package-reading':'package-home','design-'+role.design);
     $('.page').classList.add(guide?'package-article':'package-home-page');
-    $('.topbar').innerHTML=`${'<a class="package-brand" href="#role/all">ALIE<small>ACADEMY</small></a>'}${languageControls()}<span class="package-top-label">${esc(role[lang])}</span>`;
+    $('.topbar').innerHTML=`${'<a class="package-brand" href="#home">ALIE<small>ACADEMY</small></a>'}${languageControls()}<span class="package-top-label">${esc(role[lang])}</span>`;
     if(guide||role.design==='notebook'){
-      $('.sidebar').innerHTML=`${link('ALIE ACADEMY',home,'package-sidebar-brand')}<p class="notebook-role">${esc(role[lang])}</p><nav class="package-outline" aria-label="${t('Package contents','Contenu du parcours')}">${link(t('Welcome','Bienvenue'),home,'navitem package-home-link '+(!guide?'active':''))}${guides.map((g,i)=>`<a class="package-outline-item ${g.id===id?'active':''}" href="${href(pkg.role,g.id)}" ${g.id===id?'aria-current="page"':''}><span>${i+1}</span><span>${esc(g.locales[lang].title)}</span></a>`).join('')}</nav>${link(t('All guides','Tous les guides'),'#role/all','package-all-link')}`;
+      $('.sidebar').innerHTML=`${link('ALIE ACADEMY','#home','package-sidebar-brand')}<p class="notebook-role">${esc(role[lang])}</p><nav class="package-outline" aria-label="${t('Package contents','Contenu du parcours')}">${link(t('Welcome','Bienvenue'),home,'navitem package-home-link '+(!guide?'active':''))}${guides.map((g,i)=>`<a class="package-outline-item ${g.id===id?'active':''}" href="${href(pkg.role,g.id)}" ${g.id===id?'aria-current="page"':''}><span>${i+1}</span><span>${esc(g.locales[lang].title)}</span></a>`).join('')}</nav>${link(t('All guides','Tous les guides'),'#role/all','package-all-link')}`;
     }
     $$('[data-package-language]').forEach(b=>b.onclick=()=>setLang(b.dataset.packageLanguage));
     // shell already binds image enlargement and safe diagrams for article content.

@@ -135,3 +135,15 @@ There are exactly two user-facing roles: **Receptionist** (Guided Notebook) and 
 The canonical URLs remain `#role/receptionist` and `#role/administrator`. Old `assistant` and `secretary` URLs and saved preferences now resolve to Receptionist; `admin` is an alias for Administrator. The editor and public selector show only the two roles. No guide was deleted, and legacy package records remain retained internally for history. Quiet Editorial remains a saved design concept and is not assigned to a third role.
 
 All covers use generic ALIE Academy branding. 87 tests passed, including legacy-link resolution and package isolation. Browser verification confirmed the two-role selector and the seven-guide Receptionist package through an old Secretary link. Preview deployment only.
+
+## ALIE Academy home page
+
+`/academy` and `#home` open the new universal home page, regardless of a previously selected role. The Receptionist and Admin cards open their existing packages. The ALIE logo returns to the home page, and All guides retains the published guide directory.
+
+The home page follows the approved image concept: warm ivory canvas, ALIE wordmark, English/French switch, live published-guide search, two illustrated role cards, and a quiet footer. Search matches the selected language's title, introduction and topic, ignores accents, shows a result count, and provides an empty state and clear action. English and French text are real interface labels, not part of the card artwork.
+
+The two generated artwork files are stored at `src/knowledge/assets/academy-receptionist.png` and `src/knowledge/assets/academy-admin.png`; the build emits hashed static assets under `public/knowledge-assets/assets`. Built-in image generation was used. Artwork prompt direction: a wide blank ivory notebook with sage tabs on a quiet desk; and a wide sage landscape with a warm sunrise and open sky. Both deliberately contain no lettering, client identity or baked-in interface text, so the same artwork supports both languages.
+
+87 automated tests passed. Browser checks confirmed home entry despite a remembered role, image loading, English/French search, and both role-card destinations with return-to-home navigation. Deployment is limited to the knowledge preview.
+
+Mobile verification at 390 px confirmed a single-column role-card layout and no horizontal page overflow.

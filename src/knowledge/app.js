@@ -1,3 +1,4 @@
+import {installAcademyHome} from './academy-home.js';
 import {installPackages} from './package-ui.js';
 import {ACADEMY_ROLES,ACADEMY_STAGES,roleGroups,canonicalRole} from '../../shared/academy-paths.js';
 import './app.css';
@@ -22,8 +23,8 @@ function badge(text,cls=''){return `<span class="badge ${cls}">${esc(text)}</spa
 function button(label,id,cls=''){return `<button id="${id}" class="${cls}">${esc(label)}</button>`;}
 function field(label,id,value='',type='text'){return `<label class="field">${esc(label)}<input id="${id}" type="${type}" value="${esc(value)}"></label>`;}
 function shell(content,section='features',crumb='Knowledge library',tools='') {
-  const nav=isAcademy?link(t('All guides','Tous les guides'),'#role/all','navitem '+(academyRole==='all'&&!location.hash.startsWith('#topic/')?'active':''))+academyTopics.map(topic=>link(topicLabel(topic),'#topic/'+encodeURIComponent(topic),'navitem')).join(''):link('Feature library','#features','navitem '+(section==='features'?'active':''))+link('Academy guides','#guides','navitem '+(section==='guides'?'active':''))+link('Role packages','#packages/receptionist','navitem '+(section==='packages'?'active':''))+link('Public Academy','/academy.html','navitem')+link('Product Manager','/#/library','navitem');
-  app.innerHTML=`<div class="shell"><aside class="sidebar"><a class="brand" href="${isAcademy?'#':'#features'}">ALIE<small>${isAcademy?'ACADEMY':'PRODUCT KNOWLEDGE'}</small></a><nav aria-label="Main navigation">${nav}</nav><footer>${isAcademy?t('Practical guidance.<br>At your own pace.','Des guides pratiques.<br>À votre rythme.'):'Built for the team.<br>Shared with care.'}</footer></aside><div class="workspace"><header class="topbar"><span>${esc(crumb)}</span><div class="right">${location.hostname.includes('knowledge-preview')?badge(isAcademy?t('Preview','Aperçu'):'Preview','draft'):''}${tools}${isAcademy?button(lang==='fr'?'English':'Français','language','language'):badge('Internal knowledge')}</div></header><main class="page ${isAcademy?'readwidth':''}" id="main">${content}</main></div></div>`;
+  const nav=isAcademy?link(t('Academy home','Accueil de l’académie'),'#home','navitem')+link(t('All guides','Tous les guides'),'#role/all','navitem '+(academyRole==='all'&&!location.hash.startsWith('#topic/')?'active':''))+academyTopics.map(topic=>link(topicLabel(topic),'#topic/'+encodeURIComponent(topic),'navitem')).join(''):link('Feature library','#features','navitem '+(section==='features'?'active':''))+link('Academy guides','#guides','navitem '+(section==='guides'?'active':''))+link('Role packages','#packages/receptionist','navitem '+(section==='packages'?'active':''))+link('Public Academy','/academy.html','navitem')+link('Product Manager','/#/library','navitem');
+  app.innerHTML=`<div class="shell"><aside class="sidebar"><a class="brand" href="${isAcademy?'#home':'#features'}">ALIE<small>${isAcademy?'ACADEMY':'PRODUCT KNOWLEDGE'}</small></a><nav aria-label="Main navigation">${nav}</nav><footer>${isAcademy?t('Practical guidance.<br>At your own pace.','Des guides pratiques.<br>À votre rythme.'):'Built for the team.<br>Shared with care.'}</footer></aside><div class="workspace"><header class="topbar"><span>${esc(crumb)}</span><div class="right">${location.hostname.includes('knowledge-preview')?badge(isAcademy?t('Preview','Aperçu'):'Preview','draft'):''}${tools}${isAcademy?button(lang==='fr'?'English':'Français','language','language'):badge('Internal knowledge')}</div></header><main class="page ${isAcademy?'readwidth':''}" id="main">${content}</main></div></div>`;
   $('#language')?.addEventListener('click',()=>{lang=lang==='fr'?'en':'fr';localStorage.setItem('academy-language',lang);document.documentElement.lang=lang;render();});
   $$('img').forEach(img=>{img.tabIndex=0;img.setAttribute('role','button');img.setAttribute('aria-label',(isAcademy?t('Enlarge image: ','Agrandir : '):'Enlarge image: ')+img.alt);img.addEventListener('click',()=>lightbox(img.src,img.alt));img.addEventListener('keydown',e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();lightbox(img.src,img.alt);}});});
   diagrams(app).catch(()=>notice('A diagram could not load.',true));
@@ -116,10 +117,11 @@ async function academy(){
     academyRole=ACADEMY_ROLES.some(r=>r.id===canonicalRole(parts[1]))?canonicalRole(parts[1]):'all';
     localStorage.setItem('academy-role',academyRole);
   }
-  if(parts[0]==='#topic')academyRole='all';
+  if(parts[0]==='#topic'||parts[0]==='#guide')academyRole='all';
   const id=parts[0]==='#guide'?parts[1]:parts[0]==='#role'&&parts[2]==='guide'?parts[3]:null,topic=parts[0]==='#topic'?decodeURIComponent(parts[1]||''):'';
   const role=ACADEMY_ROLES.find(r=>r.id===academyRole),all=await api('/api/academy/guides');
   academyTopics=[...new Set(all.map(g=>g.topic))];
+  if(['','#','#home'].includes(location.hash)){academyRole='all';return renderAcademyHome(all);}
   if(role&&!topic){const pkg=await api('/api/academy/packages/'+role.id);if(!id||pkg.items.includes(id)||parts[0]==='#role')return renderPackage(pkg,all,pkg.items.includes(id)?id:null);}
   const returnLabel=role?t('← Back to my role','← Revenir à mon rôle'):t('← All guides','← Tous les guides');
   if(id){
@@ -143,6 +145,7 @@ async function academy(){
 }
 async function reload(){records=await api('/api/kb/records');}
 async function render(){try{if(isAcademy)return await academy();const parts=location.hash.replace(/^#/,'').split('/');if(parts[0]==='packages')await editPackage(canonicalRole(parts[1]||'receptionist'));else if(parts[0]==='feature')feature(decodeURIComponent(parts[1]),parts[2]);else if(parts[0]==='guide'){active=structuredClone(records.find(r=>r.id===parts[1]));if(!active)throw new Error('Guide not found.');editGuide('en');}else if(parts[0]==='guides')guides();else library();}catch(e){shell(`<div class="empty"><h2>Unable to open this page</h2><p>${esc(e.message)}</p>${link('Back to the library','#','button')}</div>`);}}
+const renderAcademyHome=installAcademyHome({app,esc,t,$,$$,cards:academyCards,getLang:()=>lang,setLang:value=>{lang=value;localStorage.setItem('academy-language',lang);document.documentElement.lang=lang;render();}});
 const {renderPackage,editPackage}=installPackages({api,esc,t,date,link,button,field,shell,markdown,diagrams,lightbox,notice,action,ask,roles:ACADEMY_ROLES,$,$$,getLang:()=>lang,setLang:value=>{lang=value;localStorage.setItem('academy-language',lang);document.documentElement.lang=lang;render();},setDirty:value=>dirty=value,getDirty:()=>dirty,getRecords:()=>records});
 window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue='';}});
 document.addEventListener('click',async e=>{const a=e.target.closest('a');if(!a||a.hasAttribute('data-lang'))return;if(isAcademy&&a.getAttribute('href')==='#role/all'&&location.hash==='#role/all'){e.preventDefault();render();return;}if(dirty){e.preventDefault();e.stopImmediatePropagation();if(!await ask('Leave this editor and discard unsaved changes?'))return;dirty=false;location.href=a.href;}},true);
