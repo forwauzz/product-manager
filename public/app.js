@@ -778,6 +778,7 @@
     if (ui.view === "features") { library("Catalogue tools"); return renderFeatures(host); }
     if (ui.view === "icp") {
       if (ui.icpOpen) { var ic = icpById(ui.icpOpen); if (ic) { zLegacyBar(host, [["Library", function () { go("library"); }], ["Market", function () { go("icp"); }], ic.name]); return renderIcpPage(host, ic); } ui.icpOpen = null; }
+      if (window.AlieMarket && !ui.marketLegacy) return renderIcp(host);
       var lh = el("div", "zpage zlibhead");
       var head = el("div", "zpagehead"); var hl = el("div"); hl.appendChild(el("h1", "zh1", "Product library")); hl.appendChild(el("p", "zlead", "What ALIE offers and what we know about our market.")); head.appendChild(hl); lh.appendChild(head);
       lh.appendChild(zLibTabs("icp"));
@@ -5722,7 +5723,9 @@
         if (tag === "DIV") { var p = doc.createElement("p"); while (n.firstChild) p.appendChild(n.firstChild); n.replaceWith(p); n = p; tag = "P"; }
         if (tag === "SPAN" || tag === "FONT") { while (n.firstChild) n.parentNode.insertBefore(n.firstChild, n); n.remove(); return; }
         if (!RICH_TAGS[tag]) { while (n.firstChild) n.parentNode.insertBefore(n.firstChild, n); n.remove(); return; }
+        var preservedSafeHref = tag === "A" ? n.getAttribute("data-href") : null;
         Array.prototype.slice.call(n.attributes).forEach(function (a) { n.removeAttribute(a.name); });
+        if (preservedSafeHref && /^(https?:|mailto:)/i.test(preservedSafeHref)) n.setAttribute("data-href", preservedSafeHref);
         if (tag === "A") {
           var href = (n.getAttribute("data-href") || "");
           n.setAttribute("target", "_blank"); n.setAttribute("rel", "noopener");
@@ -6216,6 +6219,22 @@
   /* ---- the Market / ICP page: Regimes | Buyers | Overlap ---- */
 
   function renderIcp(host) {
+    if (window.AlieMarket && !ui.marketLegacy) return window.AlieMarket.render(host, {
+      el: el, avatar: avatarEl, html: function (md) { return sanitizeHtml(mdToHtml(md)); },
+      records: function () { return S.icps; },
+      openRecord: function (id) { openIcp(id); },
+      editor: richEditor,
+      saveNote: function (profile, notes) {
+        var id = 'research-2026-' + profile.id;
+        var record = icpById(id);
+        if (!record) { record = { id: id, name: profile.title + ' · discovery notes', kind: 'Buyer', avatar: profile.icon, description: '', notes: '', facts: [], regimes: [], tam: '', sam: '', som: '' }; S.icps.push(record); }
+        record.notes = notes; save();
+      },
+      legacy: function () { ui.marketLegacy = true; renderView(); }
+    });
+    var simpleBack = el('button', 'btn ghost', '← Customer segments');
+    simpleBack.onclick = function () { ui.marketLegacy = false; renderView(); };
+    host.appendChild(simpleBack);
     var p = project();
     var tab = ui.itab || "buyers";
     var acts = [];

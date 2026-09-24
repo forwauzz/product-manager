@@ -19,7 +19,7 @@
         "--port",
         "8787",
         "--cwd",
-        "C:/Dev/ALIE/alie/prototypes/cabinet-m-intake"
+        "C:/Dev/cabinet-m-intake"
       ],
       "port": 8787
     },
