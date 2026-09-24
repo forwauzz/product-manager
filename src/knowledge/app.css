@@ -5,3 +5,5 @@
 .guide-toc{display:grid;gap:4px;max-height:45vh;overflow:auto}.guide-toc button{border:0;background:transparent;text-align:left;justify-content:start;padding:7px 0;color:var(--muted);font-size:12px}.guide-toc .eyebrow{margin:0 0 6px}.prose h2{scroll-margin-top:24px}@media(max-width:720px){.guide-toc{display:none}}
 
 @media(max-width:720px){.shell{grid-template-columns:minmax(0,1fr)}.sidebar{min-width:0}.sidebar nav{min-width:0;max-width:100%}.sidebar .guide-toc{display:none}.sidebar .navitem{flex-shrink:0}.topbar .right{flex-shrink:0}}
+
+.card.academy-card{padding:0;overflow:hidden;display:flex;flex-direction:column}.guide-thumbnail{aspect-ratio:16/10;background:#f0f1eb;border-bottom:1px solid var(--line);padding:16px;display:flex;align-items:center;justify-content:center;overflow:hidden}.guide-thumbnail img{width:100%;height:100%;object-fit:cover;object-position:top;border:1px solid #e1e4da;border-radius:6px;box-shadow:0 3px 12px #303c340b}.thumbnail-placeholder{font-size:44px;color:#a7af9b}.guide-card-body{padding:22px;display:flex;flex-direction:column;flex:1}.guide-card-body .cardfoot{margin-top:auto}.academy-card:hover .guide-thumbnail{background:#eaece3}

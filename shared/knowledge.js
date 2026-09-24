@@ -35,7 +35,7 @@ export function cleanRecord(input, old) {
 function publicGuide(r, detail = true) {
   const p = r.published;
   if (r.kind !== 'guide' || !p) return null;
-  return { id: r.id, topic: p.topic, publishedAt: p.publishedAt, revision: p.revision, locales: Object.fromEntries(['en','fr'].map(l=>[l, detail ? {title:p.locales[l].title,summary:p.locales[l].summary,body:p.locales[l].body} : {title:p.locales[l].title,summary:p.locales[l].summary}])) };
+  return { id: r.id, topic: p.topic, publishedAt: p.publishedAt, revision: p.revision, locales: Object.fromEntries(['en','fr'].map(l=>[l, detail ? {title:p.locales[l].title,summary:p.locales[l].summary,body:p.locales[l].body} : {title:p.locales[l].title,summary:p.locales[l].summary,thumbnail:assetIds(p.locales[l].body)[0] ? '/api/kb/assets/'+assetIds(p.locales[l].body)[0] : null}])) };
 }
 export async function handleKnowledge({ method, path, body, publicOnly = false }, store) {
   try {
