@@ -1,0 +1,31 @@
+import {handleKnowledge,validateAsset,catalog} from './knowledge.js';
+// Shared HTTP boundary for local and Worker hosting; public reads never return draft records.
+export async function knowledgeRequest(request,store,productStore,authed) {
+  const url=new URL(request.url), path=url.pathname;
+  const json=(status,body)=>Response.json(body,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+  try {
+    const publicOnly=path.startsWith('/api/academy/') || !authed;
+    if(!authed&&!path.startsWith('/api/academy/')&&!path.startsWith('/api/kb/assets/'))return json(401,{error:'Sign in first.'});
+    if(!['GET','HEAD'].includes(request.method)) {
+      if(request.headers.get('Origin') && request.headers.get('Origin')!==url.origin)return json(403,{error:'Use the editor on this site.'});
+      if(request.headers.get('Sec-Fetch-Site')==='cross-site')return json(403,{error:'Use the editor on this site.'});
+    }
+    if(path==='/api/kb/catalog'&&authed&&request.method==='GET')return json(200,catalog((await productStore.load()).state));
+    if(path==='/api/kb/assets'&&authed&&request.method==='POST') {
+      if(Number(request.headers.get('Content-Length'))>8388608)return json(413,{error:'Image exceeds 8 MB.'});
+      const bytes=new Uint8Array(await request.arrayBuffer()),mime=request.headers.get('Content-Type')?.split(';')[0];validateAsset(bytes,mime);
+      const id='img_'+crypto.randomUUID();await store.putAsset(id,bytes,{mime,name:(request.headers.get('X-Filename')||'Image').slice(0,180)});
+      return json(201,{id,url:'/api/kb/assets/'+id});
+    }
+    if(path.startsWith('/api/kb/assets/')&&request.method==='GET') {
+      const id=path.split('/')[4];
+      if(!authed) {const check=await handleKnowledge({method:'GET',path:'/assets/'+id,publicOnly:true},store);if(check.status!==200)return json(check.status,check.body);}
+      const asset=await store.getAsset(id);if(!asset)return json(404,{error:'Image not found.'});
+      return new Response(asset.bytes,{headers:{'Content-Type':asset.mime,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+    }
+    let body=null;
+    if(!['GET','HEAD'].includes(request.method)) {const raw=await request.text();if(raw.length>1600000)return json(413,{error:'Document too large.'});try{body=JSON.parse(raw);}catch{return json(400,{error:'Use valid JSON.'});}}
+    const out=await handleKnowledge({method:request.method,path:path.replace(/^\/api\/(kb|academy)/,''),body,publicOnly},store);
+    return json(out.status,out.body);
+  }catch(e){return json(e.status||500,{error:e.status?e.message:'Documentation is unavailable. Please retry.'});}
+}

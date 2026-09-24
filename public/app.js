@@ -6744,7 +6744,9 @@
       ["Delete", function () { deleteFeature(f); }, true]
     ]);
 
-    host.appendChild(header((f.spaces || []).join(" · ").toUpperCase() || "FEATURE", f.name, [back, trashBtn(f, "hdr"), more]));
+    var knowledgeLink = el("a", "btn ghost", "Documentation ↗");
+    knowledgeLink.href = "/knowledge.html#feature/" + encodeURIComponent(f.id) + "/overview"; knowledgeLink.target = "_blank"; knowledgeLink.rel = "noopener";
+    host.appendChild(header((f.spaces || []).join(" · ").toUpperCase() || "FEATURE", f.name, [back, knowledgeLink, trashBtn(f, "hdr"), more]));
 
     var pad = el("div", "pad");
     var g = el("div", "grid2");
@@ -7619,6 +7621,7 @@
     var hl = el("div", "ttl"); hl.appendChild(el("h1", "zh1", p.name)); hl.appendChild(zStatusPill(p)); head.appendChild(hl);
     var acts = el("div", "zheadacts");
     acts.appendChild(zBtn("Files & links" + (nFiles ? " (" + nFiles + ")" : ""), "doc", "", function () { goPilot(p, "files"); }));
+    acts.appendChild(zBtn("Documentation", "doc", "", function () { window.location.href = "/knowledge.html?pilot=" + encodeURIComponent(p.id); }));
     var rvs = zActiveReviews(p);
     var share = menu("Share update", rvs.map(function (rv) { return ["Review with " + zReviewReader(p, rv) + (rv.status === "Published" ? "" : " (draft)"), function () { goPilot(p, "business"); }]; }).concat(rvs.length ? [] : [["Create a client review", function () { goPilot(p, "business", "reviews"); newReview(p); }]]).concat([
       ["Weekly recaps", function () { goPilot(p, "improvements", "recaps"); }],
@@ -8508,6 +8511,7 @@
     box.appendChild(s1);
     var s2 = el("div", "blk"); var h2 = el("h4"); h2.appendChild(zIcon("link", 20)); h2.appendChild(el("span", null, "Source")); s2.appendChild(h2);
     var fb = el("button", "zlink"); fb.type = "button"; fb.appendChild(el("span", null, "Feature page: " + f.name)); fb.onclick = function () { open(f.id); }; s2.appendChild(fb);
+    var kd = el("a", "zlink", "Knowledge: how it works, screens and technical details"); kd.href = "/knowledge.html#feature/" + encodeURIComponent(f.id) + "/overview"; s2.appendChild(kd);
     if (f.driveDoc) { var a = el("a", "zlink"); a.href = "https://docs.google.com/document/d/" + f.driveDoc + "/edit"; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Feature document in Drive"; s2.appendChild(a); }
     if (/^https?:\/\//.test(f.link || "")) { var a2 = el("a", "zlink"); a2.href = f.link; a2.target = "_blank"; a2.rel = "noopener"; a2.textContent = zPrettyUrl(f.link); s2.appendChild(a2); }
     box.appendChild(s2);
@@ -8519,6 +8523,7 @@
     var head = el("div", "zpagehead");
     var hl = el("div"); hl.appendChild(el("h1", "zh1", "Product library")); hl.appendChild(el("p", "zlead", "What ALIE offers and what we know about our market.")); head.appendChild(hl);
     head.appendChild(zBtn("Catalogue tools", "settings", "", function () { ui.fmode = "cards"; go("features"); }));
+    head.appendChild(zBtn("Knowledge library", "doc", "", function () { window.location.href = "/knowledge.html"; }));
     page.appendChild(head);
     page.appendChild(zLibTabs("library"));
     var lf = ui.lf || (ui.lf = { q: "", area: "", all: false });

@@ -1,0 +1,58 @@
+diff --git a/public/admin.js b/public/admin.js
+index 0a801f3..94cd074 100644
+--- a/public/admin.js
++++ b/public/admin.js
+@@ -2,6 +2,7 @@ import {teamCalendar} from '/team-calendar.js';
+ import {documentsPanel,documentsSetup} from '/documents.js';
+ import {language,locale,t} from '/locale.js';
+ 
++const ROLES={admin:['Administratrice','Administrator'],reception:['Réception','Reception'],provider:['Son calendrier','Own calendar']};
+ const L=(fr,en)=>language==='en'?en:fr;const typeName=id=>{const a=data.appointment_types.find(t=>t.id===id);return a?(language==='en'?a.name_en:a.name_fr):'';};
+ 
+ const root=document.querySelector('#app'),dialog=document.querySelector('#dialog');let data,typeOpen=null,section=location.hash.slice(1)||'calendar';
+@@ -38,7 +39,7 @@ dialog.querySelector('#approve')?.addEventListener('click',async()=>{try{await a
+ 
+ dialog.querySelector('#outside')?.addEventListener('click',async()=>{if(!await window.cmConfirm(t('Confirmer que le service n’est pas offert et envoyer la réponse au client?')))return;try{await api(`admin/enquiries/${eid}/review`,{state:'outside'});dialog.close();await load();toast('Décision enregistrée. Consultez le suivi du courriel.');}catch(e){toast(e.message,true);}});
+ 
+-dialog.querySelector('#manual').onclick=()=>manual(eid);dialog.querySelector('#next-appointment')?.addEventListener('click',()=>followUpForm(eid,record));dialog.querySelector('#cancel')?.addEventListener('click',async()=>{if(!await window.cmConfirm(t('Annuler ce rendez-vous et informer le client par courriel?')))return;try{await api(`enquiries/${eid}/cancel`,{});dialog.close();await load();}catch(e){toast(e.message,true);}});dialog.querySelectorAll('[data-retry]').forEach(b=>b.onclick=async()=>{try{b.disabled=true;await api(`admin/mail/${b.dataset.retry}/retry`,{});await load();dialog.close();detail(eid);}catch(e){toast(e.message,true);}});}
++dialog.querySelector('#manual').onclick=()=>manual(eid);dialog.querySelector('#next-appointment')?.addEventListener('click',()=>followUpForm(eid,e));dialog.querySelector('#cancel')?.addEventListener('click',async()=>{if(!await window.cmConfirm(t('Annuler ce rendez-vous et informer le client par courriel?')))return;try{await api(`enquiries/${eid}/cancel`,{});dialog.close();await load();}catch(e){toast(e.message,true);}});dialog.querySelectorAll('[data-retry]').forEach(b=>b.onclick=async()=>{try{b.disabled=true;await api(`admin/mail/${b.dataset.retry}/retry`,{});await load();dialog.close();detail(eid);}catch(e){toast(e.message,true);}});}
+ 
+ // Reception books any published free slot (online or offline) and may choose any length; it defaults to the type's duration.
+ async function manual(eid){try{const {slots}=await api('admin/slots');dialog.close();modal('Choisir un horaire avec le client',`<p class="muted">Tous les créneaux publiés et libres sont disponibles pour la réception, y compris ceux hors ligne.</p><form><div class="field"><label for="slot">Horaire et personne</label><select id="slot" required><option value="">Choisir…</option>${slots.map(s=>`<option value="${s.id}">${stamp(s.start)} — ${esc(s.provider)} · ${esc(typeName(s.type_id))}</option>`).join('')}</select></div><div class="field"><label for="booking-duration">${L('Durée (minutes)','Length (minutes)')}</label><input id="booking-duration" type="number" min="5" max="240" step="5" list="booking-durations" required><datalist id="booking-durations">${[10,15,20,30,45,60,90].map(m=>`<option value="${m}">`).join('')}</datalist><p class="muted">${L('Pré-remplie selon le type de rendez-vous. Une durée plus longue occupe aussi les créneaux suivants de cette personne.','Pre-filled from the appointment type. A longer appointment also takes this person’s following slots.')}</p></div><button class="primary">Confirmer et envoyer le courriel</button></form>`);const sel=dialog.querySelector('#slot'),dur=dialog.querySelector('#booking-duration');let touched=false;dur.oninput=()=>{touched=true;};sel.onchange=()=>{const s=slots.find(x=>x.id===sel.value);if(s&&!touched)dur.value=s.default_minutes||Math.round((s.end-s.start)/60000);};dialog.querySelector('form').onsubmit=async e=>{e.preventDefault();try{await api(`enquiries/${eid}/book`,{slot_id:sel.value,duration:Number(dur.value)});dialog.close();await load();toast('Rendez-vous enregistré. Consultez le suivi du courriel.');}catch(e){toast(e.message,true);}};}catch(e){toast(e.message,true);}}
+@@ -180,7 +181,6 @@ function bookingForm(preset={}){
+ }
+ 
+ // Access: one row per person who can open the reception, with what they are allowed to see.
+-const ROLES={admin:['Administratrice','Administrator'],reception:['Réception','Reception'],provider:['Son calendrier','Own calendar']};
+ function accessCard(){
+  if(data.me?.role!=='admin')return '';
+  const list=data.staff||[];
+diff --git a/public/en/admin.js b/public/en/admin.js
+index 3c939b2..6499623 100644
+--- a/public/en/admin.js
++++ b/public/en/admin.js
+@@ -2,6 +2,7 @@ import {teamCalendar} from '/team-calendar.js';
+ import {documentsPanel,documentsSetup} from '/documents.js';
+ import {language,locale,t} from '/locale.js';
+ 
++const ROLES={admin:['Administratrice','Administrator'],reception:['Réception','Reception'],provider:['Son calendrier','Own calendar']};
+ const L=(fr,en)=>language==='en'?en:fr;const typeName=id=>{const a=data.appointment_types.find(t=>t.id===id);return a?(language==='en'?a.name_en:a.name_fr):'';};
+ 
+ const root=document.querySelector('#app'),dialog=document.querySelector('#dialog');let data,typeOpen=null,section=location.hash.slice(1)||'calendar';
+@@ -38,7 +39,7 @@ dialog.querySelector('#approve')?.addEventListener('click',async()=>{try{await a
+ 
+ dialog.querySelector('#outside')?.addEventListener('click',async()=>{if(!await window.cmConfirm(t("Confirm that this service is not offered and email the client?")))return;try{await api(`admin/enquiries/${eid}/review`,{state:'outside'});dialog.close();await load();toast("Decision saved. Check the email status.");}catch(e){toast(e.message,true);}});
+ 
+-dialog.querySelector('#manual').onclick=()=>manual(eid);dialog.querySelector('#next-appointment')?.addEventListener('click',()=>followUpForm(eid,record));dialog.querySelector('#cancel')?.addEventListener('click',async()=>{if(!await window.cmConfirm(t("Cancel this appointment and notify the client by email?")))return;try{await api(`enquiries/${eid}/cancel`,{});dialog.close();await load();}catch(e){toast(e.message,true);}});dialog.querySelectorAll('[data-retry]').forEach(b=>b.onclick=async()=>{try{b.disabled=true;await api(`admin/mail/${b.dataset.retry}/retry`,{});await load();dialog.close();detail(eid);}catch(e){toast(e.message,true);}});}
++dialog.querySelector('#manual').onclick=()=>manual(eid);dialog.querySelector('#next-appointment')?.addEventListener('click',()=>followUpForm(eid,e));dialog.querySelector('#cancel')?.addEventListener('click',async()=>{if(!await window.cmConfirm(t("Cancel this appointment and notify the client by email?")))return;try{await api(`enquiries/${eid}/cancel`,{});dialog.close();await load();}catch(e){toast(e.message,true);}});dialog.querySelectorAll('[data-retry]').forEach(b=>b.onclick=async()=>{try{b.disabled=true;await api(`admin/mail/${b.dataset.retry}/retry`,{});await load();dialog.close();detail(eid);}catch(e){toast(e.message,true);}});}
+ 
+ // Reception books any published free slot (online or offline) and may choose any length; it defaults to the type's duration.
+ async function manual(eid){try{const {slots}=await api('admin/slots');dialog.close();modal("Choose a time with the client",`<p class="muted">Tous les créneaux publiés et libres sont disponibles pour la réception, y compris ceux hors ligne.</p><form><div class="field"><label for="slot">Time and provider</label><select id="slot" required><option value="">Choose…</option>${slots.map(s=>`<option value="${s.id}">${stamp(s.start)} — ${esc(s.provider)} · ${esc(typeName(s.type_id))}</option>`).join('')}</select></div><div class="field"><label for="booking-duration">${L('Durée (minutes)','Length (minutes)')}</label><input id="booking-duration" type="number" min="5" max="240" step="5" list="booking-durations" required><datalist id="booking-durations">${[10,15,20,30,45,60,90].map(m=>`<option value="${m}">`).join('')}</datalist><p class="muted">${L('Pré-remplie selon le type de rendez-vous. Une durée plus longue occupe aussi les créneaux suivants de cette personne.','Pre-filled from the appointment type. A longer appointment also takes this person’s following slots.')}</p></div><button class="primary">Confirm and send email</button></form>`);const sel=dialog.querySelector('#slot'),dur=dialog.querySelector('#booking-duration');let touched=false;dur.oninput=()=>{touched=true;};sel.onchange=()=>{const s=slots.find(x=>x.id===sel.value);if(s&&!touched)dur.value=s.default_minutes||Math.round((s.end-s.start)/60000);};dialog.querySelector('form').onsubmit=async e=>{e.preventDefault();try{await api(`enquiries/${eid}/book`,{slot_id:sel.value,duration:Number(dur.value)});dialog.close();await load();toast("Appointment saved. Check the email status.");}catch(e){toast(e.message,true);}};}catch(e){toast(e.message,true);}}
+@@ -180,7 +181,6 @@ function bookingForm(preset={}){
+ }
+ 
+ // Access: one row per person who can open the reception, with what they are allowed to see.
+-const ROLES={admin:['Administratrice','Administrator'],reception:['Réception','Reception'],provider:['Son calendrier','Own calendar']};
+ function accessCard(){
+  if(data.me?.role!=='admin')return '';
+  const list=data.staff||[];

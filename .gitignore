@@ -4,3 +4,9 @@ data/*.tmp
 data/backups/
 data/exports/
 data/shots/
+
+data/knowledge/
+.wrangler/
+.dev.vars*
+access-*.txt
+data/knowledge-assets-*.json

@@ -4,6 +4,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import express from "express";
 import { handleApi } from "../shared/core.js";
 import { FileStore } from "./store-file.js";
+import { KnowledgeFileStore } from './knowledge-store.js';
+import { knowledgeRequest } from '../shared/knowledge-http.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
@@ -54,6 +56,14 @@ export function createApp(opts = {}) {
   const store = opts.store || new FileStore(dataFile);
   const app = express();
   app.disable("x-powered-by");
+  const knowledge = new KnowledgeFileStore(opts.knowledgeDir || path.join(path.dirname(dataFile),'knowledge'));
+  app.use(['/api/kb','/api/academy'],express.raw({type:()=>true,limit:'9mb'}),async(req,res,next)=>{
+    try {
+      const init={method:req.method,headers:req.headers};if(!['GET','HEAD'].includes(req.method))init.body=req.body;
+      const out=await knowledgeRequest(new Request('http://'+req.get('host')+req.originalUrl,init),knowledge,store,true);
+      out.headers.forEach((v,k)=>res.setHeader(k,v));res.status(out.status).end(Buffer.from(await out.arrayBuffer()));
+    }catch(e){next(e);}
+  });
   app.use(express.json({ limit: "25mb" }));
   app.use(express.urlencoded({ extended: false, limit: "25mb" }));
   const shotsDir = opts.shotsDir || path.join(path.dirname(dataFile), "shots");
