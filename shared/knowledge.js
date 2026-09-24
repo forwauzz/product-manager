@@ -1,3 +1,4 @@
+import {packageRequest} from './academy-packages.js';
 import {normalizeRolePaths} from './academy-paths.js';
 /* Knowledge records are isolated from the pilot state. Publication freezes only reviewed guide text. */
 export const SECTIONS = ['overview', 'workflow', 'technical', 'availability'];
@@ -42,6 +43,7 @@ function publicGuide(r, detail = true) {
 export async function handleKnowledge({ method, path, body, publicOnly = false }, store) {
   try {
     const parts = path.split('/').filter(Boolean);
+    if(parts[0]==='packages')return await packageRequest({method,path,body,publicOnly},store);
     if (publicOnly) {
       if (method !== 'GET') fail(405,'Read only.');
       const rows = await store.list();

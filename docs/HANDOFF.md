@@ -111,8 +111,19 @@ The Academy now offers All guides, Receptionist (7 guides), Assistant (6 guides)
 
 Guides are grouped into Get started, Handle a request, Prepare for the appointment, and Handle changes, in that order. Each guide can be reused by several roles, with a different section and position for each. Search and topic filtering respect the selected role; All guides clears the role/topic scope. Articles include Back to my role and Next links. No courses, tracking, accounts, or duplicate guide content were introduced.
 
-To maintain a path, open its guide in the internal editor and use **Roles & reading order**. Select the applicable roles, workflow section, and position (1–999; smaller numbers appear first). Save the draft, then publish through the existing bilingual review flow. Role changes remain private until publication. Restoring an earlier revision restores its role assignments to the draft, leaving the current public version intact.
+Role membership and reading order are now maintained centrally in **Role packages**, as described below. The original per-guide role metadata was used to initialize those packages; it is no longer the package editor.
 
 Initial assignments live in `booking/role-paths.mjs`. The one-time preview updater backs up records locally and preserves existing public wording and any unpublished editorial draft. Do not rerun a setup script to replace subsequent editorial decisions.
 
 Verification: 84 automated tests passed, including publication isolation, revision restoration, invalid role metadata, shared guides and ordering. Browser checks covered FR/EN paths, role persistence after returning to the base URL, role-scoped search, All guides, next-guide links, editor save, and a 390 px mobile layout without horizontal page overflow. Changes were deployed only to the knowledge preview.
+
+
+## Role package welcome pages and editor
+
+Each role link now opens a full welcome page based on the supplied review-link reference: a purple/blue gradient cover, bilingual title, subtitle, welcome message, prepared-by text, publication date/revision, and Start reading. Reading uses a numbered contents menu on the left, the current guide highlighted, and Previous/Next navigation. Role-specific article URLs carry the role in the URL so shared links preserve the package context.
+
+Open **Knowledge → Role packages**, select Receptionist, Assistant or Administrator, and edit the welcome page in English and French. Use **Add to package**, **Remove**, and the up/down arrows to curate the sequence. Only published guides are available to add. Removing an item does not delete or unpublish the underlying guide and does not alter another role's package. Save draft, then Publish package. Copy share link provides the same stable home URL across revisions.
+
+Package publication freezes its welcome copy and guide membership/order; guide articles retain their own publication lifecycle. Unpublishing a guide hides it from packages. Guides are never duplicated. Package records share the isolated knowledge store with compare-and-swap protection, with no schema migration or pilot-record change. Current package content is editable; no user progress, account requirement or permissions model has been added.
+
+86 automated tests passed, including atomic package publication, stale writes, removal/reordering, public write rejection, unpublished guide filtering and isolation from other roles. Browser checks verified the reference-style cover, FR/EN switching, numbered reading navigation, remove/save with unchanged public contents, re-add, move up/down, and successful publication. Original guide selection/order was restored after verification.
