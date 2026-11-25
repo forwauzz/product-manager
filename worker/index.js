@@ -276,8 +276,20 @@ export default {
       }
     }
 
-    /* Pages: the app shell is gated, the login page and its assets are not. */
-    if (!authed && (path === "/" || path === "/index.html" || path.startsWith("/#"))) {
+    /* The wiki hostname gets a new front door. Existing product deep links are
+       redirected by wiki.html to /product.html, so their hash routes survive. */
+    if (url.hostname === 'wiki.alie.app' && path === '/') {
+      if (!authed) return Response.redirect(url.origin + '/login.html', 302);
+      const result=await env.ASSETS.fetch(new Request(url.origin + '/wiki.html',request));
+      const headers=new Headers(result.headers);headers.set('Cache-Control','no-cache');
+      return new Response(result.body,{status:result.status,headers});
+    }
+    if (path === '/product.html') {
+      if (!authed) return Response.redirect(url.origin + '/login.html', 302);
+      return stampHtml(await env.ASSETS.fetch(new Request(url.origin + '/index.html',request)),env);
+    }
+    /* Pages: the app shell and internal hubs are gated; the Academy is public. */
+    if (!authed && (path === "/" || path === "/index.html" || path === '/wiki.html' || path === '/product-work.html' || path === '/knowledge.html' || path.startsWith("/#"))) {
       return Response.redirect(url.origin + "/login.html", 302);
     }
     if (authed && path === "/login.html") {

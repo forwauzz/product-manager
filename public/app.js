@@ -7301,6 +7301,11 @@
     });
     nav.appendChild(list);
     var foot = el("div", "znavfoot");
+    var wiki = el("a", "znav small");
+    wiki.href = "/wiki.html";
+    wiki.appendChild(zIcon("book", 20));
+    wiki.appendChild(el("span", "nm", "Wiki home"));
+    foot.appendChild(wiki);
     var st = el("button", "znav small");
     st.type = "button";
     st.setAttribute("aria-current", group === "settings" ? "page" : "false");
@@ -9028,6 +9033,12 @@
 
   load().then(function () {
     readHash();
+    var hubQuery = new URLSearchParams(location.search).get("q");
+    if (hubQuery) {
+      ui.query = hubQuery.slice(0, 200);
+      document.getElementById("find").value = ui.query;
+      history.replaceState(null, "", location.pathname + location.hash);
+    }
     if (narrow()) document.getElementById("app").dataset.nav = "closed";
     render();
   });

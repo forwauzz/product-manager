@@ -50,6 +50,23 @@ test("static app and login page are served, deep links fall back to the shell", 
   assert.equal((await fetch(base + "/some/client/route")).status, 200);
 });
 
+test("wiki hubs and the legacy product shell have working entry pages", async () => {
+  for (const [route, title] of [
+    ["/wiki.html", "ALIE Wiki"],
+    ["/product-work.html", "Product Work · ALIE"],
+    ["/knowledge.html", "Documentation · ALIE"],
+    ["/academy.html", "Academy · ALIE"],
+    ["/product.html", "ALIE Product"]
+  ]) {
+    const response = await fetch(base + route);
+    assert.equal(response.status, 200, route);
+    assert.ok((await response.text()).includes("<title>" + title + "</title>"), route + " has the expected page");
+  }
+  assert.equal((await fetch(base + "/hub.css")).status, 200);
+  assert.equal((await fetch(base + "/hub.js")).status, 200);
+  assert.equal((await fetch(base + "/hub-assets/notebook.jpg")).status, 200);
+});
+
 test("PUT /api/state saves, bumps version and rejects stale versions", async () => {
   const st = await api("GET", "/api/state");
   const s = st.body.state;

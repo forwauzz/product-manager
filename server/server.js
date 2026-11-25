@@ -124,6 +124,7 @@ export function createApp(opts = {}) {
     } catch (e) { next(e); }
   });
 
+  app.get('/product.html',(req,res)=>res.sendFile(path.join(here,'..','public','index.html')));
   app.use(express.static(path.join(here, "..", "public"), { extensions: ["html"] }));
   app.get("*", (req, res) => res.sendFile(path.join(here, "..", "public", "index.html")));
 
