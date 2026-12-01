@@ -286,7 +286,7 @@ export default {
     }
     if (path === '/product.html') {
       if (!authed) return Response.redirect(url.origin + '/login.html', 302);
-      return stampHtml(await env.ASSETS.fetch(new Request(url.origin + '/index.html',request)),env);
+      return stampHtml(await env.ASSETS.fetch(new Request(url.origin + '/',request)),env);
     }
     /* Pages: the app shell and internal hubs are gated; the Academy is public. */
     if (!authed && (path === "/" || path === "/index.html" || path === '/wiki.html' || path === '/product-work.html' || path === '/knowledge.html' || path.startsWith("/#"))) {
@@ -300,7 +300,7 @@ export default {
     if (res.status === 404 && request.method === "GET" && !/\.[a-z0-9]+$/i.test(path)) {
       // Client-side routes fall back to the shell.
       if (!authed) return Response.redirect(url.origin + "/login.html", 302);
-      return stampHtml(await env.ASSETS.fetch(new Request(url.origin + "/index.html", request)), env);
+      return stampHtml(await env.ASSETS.fetch(new Request(url.origin + "/", request)), env);
     }
     if (path === "/" || path === "/index.html" || path === "/login.html" || path === "/login") return stampHtml(res, env);
     return res;
