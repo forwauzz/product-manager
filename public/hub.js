@@ -19,13 +19,13 @@
     product: {
       brand: 'PRODUCT WORK', kicker: 'PRODUCT WORK', title: 'What are we learning and building?', subtitle: 'Follow client needs from conversation to delivery.',
       placeholder: 'Search pilots, meetings, feedback and features...', section: 'Choose where to work', sectionSub: 'Your existing product work, grouped into clear starting points.',
-      nav: [['Wiki home','/wiki.html'],['Pilots','/#/pilots'],['Roadmap','/#/work/timeline'],['Features','/#/library'],['Market','/#/library/market']],
+      nav: [['Wiki home','/wiki.html'],['Pilots','/product.html#/pilots'],['Roadmap','/product.html#/work/timeline'],['Features','/product.html#/library'],['Market','/product.html#/library/market']],
       cards: [
-        ['CLIENT CONTEXT','Pilots','See each pilot’s people, meetings, feedback, priorities and shared reviews.','Open pilots','notebook','/#/pilots','<span class="badge">CLIENT WORK</span>'],
-        ['DELIVERY','Roadmap & Features','See what exists, what is planned, and the order of delivery.','Open roadmap','green','/#/work/timeline',flow],
-        ['LANDSCAPE','Market','Explore verticals, segments and key players at a glance.','Open market','landscape','/#/library/market','<span class="badge">HIGH-LEVEL VIEW</span>']
+        ['CLIENT CONTEXT','Pilots','See each pilot’s people, meetings, feedback, priorities and shared reviews.','Open pilots','notebook','/product.html#/pilots','<span class="badge">CLIENT WORK</span>'],
+        ['DELIVERY','Roadmap & Features','See what exists, what is planned, and the order of delivery.','Open roadmap','green','/product.html#/work/timeline',flow],
+        ['LANDSCAPE','Market','Explore verticals, segments and key players at a glance.','Open market','landscape','/product.html#/library/market','<span class="badge">HIGH-LEVEL VIEW</span>']
       ],
-      quick: [['Recent meeting notes','/#/pilots'],['Open feature decisions','/#/work/decisions'],['Current pilot priorities','/#/pilots']]
+      quick: [['Recent meeting notes','/product.html#/pilots'],['Open feature decisions','/product.html#/work/decisions'],['Current pilot priorities','/product.html#/pilots']]
     }
   };
   const config = data[screen] || data.wiki;
@@ -34,7 +34,7 @@
   const input = document.querySelector('#hub-search'), results = document.querySelector('#hub-results'), cards = document.querySelector('#hub-cards'), clear = document.querySelector('#hub-clear');
   const form = document.querySelector('.hub-search');
   if (screen === 'product') {
-    form.onsubmit = event => {event.preventDefault();if(input.value.trim())location.href='/?q='+encodeURIComponent(input.value.trim())+'#/today';};
+    form.onsubmit = event => {event.preventDefault();if(input.value.trim())location.href='/product.html?q='+encodeURIComponent(input.value.trim())+'#/today';};
     input.oninput = () => {clear.hidden = !input.value;};
   } else {
     let indexPromise;
@@ -44,11 +44,11 @@
       if(!stateRes.ok||!docsRes.ok)throw new Error('Search is unavailable right now.');
       const state=(await stateRes.json()).state || {}, docs=await docsRes.json(), entries=[];
       for(const pilot of state.pilots||[]){
-        entries.push({type:'Pilot',title:pilot.name,summary:pilot.description||'',href:'/#/pilots/'+encodeURIComponent(pilot.id)+'/overview'});
-        for(const meeting of pilot.sessions||[])entries.push({type:'Meeting · '+pilot.name,title:meeting.title||meeting.purpose||'Meeting',summary:meeting.purpose||'',href:'/#/pilots/'+encodeURIComponent(pilot.id)+'/meetings'});
-        for(const request of pilot.requests||[])entries.push({type:'Improvement · '+pilot.name,title:request.title,summary:request.problem||request.description||'',href:'/#/pilots/'+encodeURIComponent(pilot.id)+'/delivery/requests'});
+        entries.push({type:'Pilot',title:pilot.name,summary:pilot.description||'',href:'/product.html#/pilots/'+encodeURIComponent(pilot.id)+'/overview'});
+        for(const meeting of pilot.sessions||[])entries.push({type:'Meeting · '+pilot.name,title:meeting.title||meeting.purpose||'Meeting',summary:meeting.purpose||'',href:'/product.html#/pilots/'+encodeURIComponent(pilot.id)+'/meetings'});
+        for(const request of pilot.requests||[])entries.push({type:'Improvement · '+pilot.name,title:request.title,summary:request.problem||request.description||'',href:'/product.html#/pilots/'+encodeURIComponent(pilot.id)+'/delivery/requests'});
       }
-      for(const feature of state.features||[])entries.push({type:'Feature',title:feature.name,summary:feature.note||'',href:'/#/feature/'+encodeURIComponent(feature.id)});
+      for(const feature of state.features||[])entries.push({type:'Feature',title:feature.name,summary:feature.note||'',href:'/product.html#/feature/'+encodeURIComponent(feature.id)});
       for(const doc of Array.isArray(docs)?docs:[])if(doc.kind==='feature')entries.push({type:'Documentation',title:doc.title,summary:doc.sections?.overview||'',href:'/knowledge.html#feature/'+encodeURIComponent(doc.featureId||doc.id)+'/overview'});
       return entries;
     }));
