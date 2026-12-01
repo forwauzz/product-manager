@@ -21,3 +21,9 @@ The existing Product Manager Drive synchronization does not cover knowledge reco
 ## Interface
 
 `editor-prototype.html` is an interactive, static concept. Switch among Feature, Workflow, and Technical note to see the type-specific prompts. Its Save controls are illustrative and deliberately do not write to production.
+
+## Import-first revision
+
+The preferred entry is an existing Markdown, TXT, DOCX, JPEG, or PNG file, or pasted free text. The original source is preserved. ALIE proposes a readable page from the material actually present, then asks the teammate to review uncertain or missing parts. No one must fill every section before creating a draft. A brief curation guide specifies the fields to look for, how to classify status, and how to avoid inventing details. Images require OCR and an explicit review cue; the source image remains visible. Markdown is the portable canonical copy after review, with source assets retained beside it.
+
+The three visual mockups are `import-flow-mockup.html`, `review-flow-mockup.html`, and `reader-flow-mockup.html`. JPEG exports of each live beside them. They are illustrations, not working import or save controls. See [`documentation-import-guide.md`](../../templates/documentation-import-guide.md) for the proposed team curation rules. Import, conversion, source preservation, and automatic Drive backup have not been implemented in the live wiki.
