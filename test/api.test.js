@@ -44,7 +44,7 @@ test("health, session and seed data", async () => {
 test("static app and login page are served, deep links fall back to the shell", async () => {
   const r = await fetch(base + "/");
   assert.equal(r.status, 200);
-  assert.match(await r.text(), /<title>ALIE Product<\/title>/);
+  assert.match(await r.text(), /<title>ALIE Wiki<\/title>/);
   assert.equal((await fetch(base + "/app.js")).status, 200);
   assert.equal((await fetch(base + "/login.html")).status, 200);
   assert.equal((await fetch(base + "/some/client/route")).status, 200);

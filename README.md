@@ -18,7 +18,7 @@ npm install
 npm start
 ```
 
-Open http://localhost:4177. Data is saved to `data/db.json` on every change. Sample data is created on first run; use the gear menu in the bottom-left to reset it, export a JSON backup, or import one.
+Open http://localhost:4177 to see the wiki welcome page. Its cards lead to Product Work, ALIE Documentation, and Client Help. Existing Product Manager views remain available through Product Work and directly at http://localhost:4177/product.html. Data is saved to `data/db.json` on every change. Sample data is created on first run; use the gear menu in the bottom-left to reset it, export a JSON backup, or import one.
 
 ```bash
 npm test

@@ -124,6 +124,9 @@ export function createApp(opts = {}) {
     } catch (e) { next(e); }
   });
 
+  // Match the wiki Worker locally: the bare address opens the new front door.
+  // wiki.html redirects existing hash routes to /product.html in the browser.
+  app.get('/',(req,res)=>res.sendFile(path.join(here,'..','public','wiki.html')));
   app.get('/product.html',(req,res)=>res.sendFile(path.join(here,'..','public','index.html')));
   app.use(express.static(path.join(here, "..", "public"), { extensions: ["html"] }));
   app.get("*", (req, res) => res.sendFile(path.join(here, "..", "public", "index.html")));
