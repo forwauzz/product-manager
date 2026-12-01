@@ -1,0 +1,23 @@
+# ALIE documentation editor concept
+
+Status: design for review. The linked prototype is local and does not save records.
+
+## One editor, three document types
+
+The editor has the same four blocks for every type: Purpose, How it works, Evidence, and Limits and next update. Selecting Feature, Workflow, or Technical note changes only the short writing prompts. The canonical portable format is [`documentation-v1.md`](../../templates/documentation-v1.md).
+
+Required to save a draft: title, type, and one-sentence summary. Product, owner, status, and verification date are visible at the top and may be completed later. Unknown deployment and validation facts stay blank or explicitly unknown. The editor supports text, images, demos, links, and a readable preview. It must never turn a proposal into a claim that a feature is live.
+
+Feature prompt: what the user does, what ALIE does, and what the user sees. Workflow prompt: trigger, ordered steps, result, and exception path. Technical note prompt: components, data flow, dependencies, and failure handling. These are writing aids, not separate schemas.
+
+## Save and recovery
+
+The requested Drive destination is the [ALIE shared drive](https://drive.google.com/drive/folders/0AMp8LC2VJ8fpUk9PVA). The folder exists and is visible in the ALIE account. A documentation subfolder and write permission have not yet been verified or created.
+
+Target behavior: each saved revision is stored in the app and exported as a stable-ID Markdown file in a dedicated ALIE Documentation folder on that shared drive. Images belong in an assets folder beside it. The Drive file ID stays attached to the app record so later saves update the same file. Preserve Drive revision history and allow a ZIP export of text plus images. The app must display `Saved in app`, `Backing up to Drive`, `Backed up to Drive` with time and link, or `Drive backup needs attention` with Retry. It must not show a green completed state after only the app save. A Drive failure does not erase the app draft; it remains pending and recoverable.
+
+The existing Product Manager Drive synchronization does not cover knowledge records. The current knowledge editor saves to D1 and offers a manual ZIP export. Automatic shared-drive backup, image backup, retry/reconciliation, and recovery import are implementation work, not live behavior. Before release, test save, update, version conflict, lost Google authorization, image restore, and a full reconstruction from the Drive copy in a disposable environment.
+
+## Interface
+
+`editor-prototype.html` is an interactive, static concept. Switch among Feature, Workflow, and Technical note to see the type-specific prompts. Its Save controls are illustrative and deliberately do not write to production.
