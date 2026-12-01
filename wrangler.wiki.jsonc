@@ -1,0 +1,27 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "product-manager",
+  "account_id": "0faa3c909bb242717300ad382b3bf933",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "product-manager", "database_id": "3973196a-c7ba-489a-b3cc-daddc5523d1c" }
+  ],
+  "r2_buckets": [
+    { "binding": "KB_ASSETS", "bucket_name": "product-manager-knowledge-assets" }
+  ],
+  "ai": { "binding": "AI" },
+  "routes": [{ "pattern": "wiki.alie.app", "custom_domain": true }],
+  "workers_dev": true,
+  "triggers": { "crons": ["*/10 * * * *"] },
+  "version_metadata": { "binding": "CF_VERSION_METADATA" },
+  "vars": {
+    "APP_ORIGIN": "https://wiki.alie.app",
+    "FEATURES_SHEET_ID": "17eUHQ9jrZE3LcY5eUpGSOjXuuqHHJ3tGLfNJPAdzBF0",
+    "LOG_SHEET_ID": "1EiTEZuEIrWTWV7ll8vjxPXm0dm8fVp49OqF0yg_8GS0",
+    "GOOGLE_OAUTH_CLIENT_ID": "453234355796-263r4eiodv7l8fl7kols3i55g85iggot.apps.googleusercontent.com"
+  },
+  "observability": { "enabled": true }
+}
