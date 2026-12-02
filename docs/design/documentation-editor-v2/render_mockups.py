@@ -15,6 +15,8 @@ for name, source in (
     ("simple-upload", "simple-flow-mockup.html?step=1"),
     ("simple-preview", "simple-flow-mockup.html?step=2"),
     ("simple-reader", "simple-flow-mockup.html?step=3"),
+    ("simple-reader-workflow", "simple-flow-mockup.html?step=3&type=workflow"),
+    ("simple-reader-technical", "simple-flow-mockup.html?step=3&type=technical"),
 ):
     png = HERE / f"{name}.png"
     jpg = HERE / f"{name}.jpg"

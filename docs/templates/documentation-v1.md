@@ -1,6 +1,6 @@
 ---
 id: <stable document id>
-type: feature | workflow | technical-note
+type: feature | workflow | technical-note | unclassified
 title: <clear title>
 product: <ALIE Health | ALIE Legal | Booking | Shared>
 owner: <person or team>
@@ -12,7 +12,9 @@ updated_at: <ISO timestamp>
 
 # <Title>
 
-> One sentence: what this is and why a teammate would open it.
+> One sentence, if available: what this is and why a teammate would open it.
+
+The headings below are optional writing prompts. Imported Markdown keeps its own headings and section order.
 
 ## Purpose
 
