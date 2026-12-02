@@ -2,6 +2,8 @@
 
 Open `index.html` through a local static server. From this directory: `python -m http.server 4187 --bind 127.0.0.1`, then visit `http://127.0.0.1:4187/`.
 
+For team review, use the dated, self-contained [ALIE Portal Concept HTML](ALIE-Portal-Concept-2026-12-02.html) with its [companion specification](../PORTAL-CONCEPT-SPEC-2026-12-02.md). The HTML bundles its styles, script and fonts in one file. Run `python build_standalone.py` after changing the source files to regenerate it. Each viewer gets independent browser-only demo data; its local employer URLs are not real sharing links.
+
 This is a **local design prototype**, not a connected ALIE feature. It makes no network requests, sends no messages, creates no production records, and uses fictional case and contact data. "Send securely" simulates delivery by adding a record to Sent. Selected local files are represented by their names only; bytes are not uploaded or saved. Demo state is stored in the browser's local storage and can be reset from the interface.
 
 The visual style uses ALIE's Manrope and Libre Baskerville fonts and its light-theme bone, charcoal, and muted gold colors. The fonts are bundled locally, so viewing the prototype does not require a font service.

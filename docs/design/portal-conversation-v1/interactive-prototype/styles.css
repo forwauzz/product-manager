@@ -208,3 +208,12 @@ body{font-size:14px;line-height:1.5}
 .contact-link-copy input{min-width:0;flex:1;background:#fff;color:#28271f;font-size:13px}
 .contact-link-copy .button,.contact-link-quick>.button{margin-top:0;white-space:nowrap}
 .contact-link-quick small{display:block;margin-top:8px;color:#736f62;font-size:12px}
+.thread-sender-card{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:center;padding:13px 22px;background:#fbfaf5;border-bottom:1px solid #e5e2d6}
+.thread-sender-main{display:flex;align-items:center;gap:10px;min-width:0}
+.thread-sender-main>div,.thread-sender-related{display:flex;flex-direction:column;min-width:0}
+.thread-sender-card strong{font-size:14px;color:#25251e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thread-sender-card small{font-size:12px;color:#77766d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.thread-sender-label{font-size:10px;font-weight:750;letter-spacing:.1em;color:#95803a}
+.thread-sender-card>.button{margin:0;white-space:nowrap}
+.dropoff-card [data-action="copyDropoff"]{display:none}
+@media(max-width:650px){.thread-sender-card{grid-template-columns:minmax(0,1fr) auto}.thread-sender-related{grid-column:1 / -1;grid-row:2}.thread-sender-card>.button{grid-column:2;grid-row:1}}

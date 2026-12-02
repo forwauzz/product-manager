@@ -4,6 +4,7 @@ const dateString = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,
 const today = () => dateString(new Date());
 const daysFrom = (date, days) => { const d=new Date(`${date}T12:00:00`); d.setDate(d.getDate()+days); return dateString(d); };
 const linkStatus = c => !c?.dropoffExpiresAt ? 'Not assigned' : c.dropoffExpiresAt < today() ? 'Expired' : c.dropoffActive ? 'Active' : 'Paused';
+const demoBaseUrl = () => location.href.split('#')[0];
 const seed = () => ({
   cases: [
     { id: '2048', title: 'Workplace evaluation', files: ['Evaluation request.pdf', 'Job description.pdf', 'Draft opinion.pdf'] },
@@ -73,7 +74,7 @@ if (dropoffId()) { ui.screen = 'dropoff'; ui.dropoffContact = dropoffId(); }
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const br = v => esc(v).replace(/\n/g, '<br>');
 const attr = v => esc(v).replace(/`/g, '&#96;');
-const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+const save = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); } catch { /* The standalone file remains usable when browser storage is disabled. */ } };
 const getThread = () => db.threads.find(t => t.id === ui.selected);
 const getCase = id => db.cases.find(c => c.id === id);
 const fileIntoCase = (thread, caseId) => {
@@ -142,10 +143,15 @@ function mail() {
 function conversation(t) {
   const c = getCase(t.caseId);
   const pane = ui.sidePane==='focus' ? focusPane(t,c) : ui.sidePane==='ask' ? askPane(t,c) : '';
+  const latestSender=t.messages.filter(m=>m.from!=='Dre Grégoire').at(-1);
+  const contact=db.contacts.find(x=>x.id===t.sourceContactId) || db.contacts.find(x=>x.email && x.email.toLowerCase()===t.address?.toLowerCase());
+  const contactMatch=t.sourceContactId?'Submitted through this employer link':'Matches a saved contact';
+  const senderCard=`<div class="thread-sender-card"><div class="thread-sender-main"><span class="circle">${esc((latestSender?.from||t.participant||'?')[0])}</span><div><span class="thread-sender-label">SENDER</span><strong>${esc(latestSender?.from||t.participant)}</strong><small>${esc(t.address||'No sender email saved')}</small></div></div><div class="thread-sender-related">${contact?`<span class="thread-sender-label">${contact.kind==='employer'?'EMPLOYER':'CONTACT'} ON FILE</span><strong>${esc(contact.name||'Unnamed contact')}</strong><small>${esc(contactMatch)} · Identity not verified</small>${contact.kind==='employer'&&contact.responsibleName?`<small>Responsible contact: ${esc(contact.responsibleName)}</small>`:''}`:`<span class="thread-sender-label">CONTACT</span><strong>Not in Contacts</strong><small>Sender identity not verified</small>`}</div>${contact?`<button class="button compact" data-action="openThreadContact" data-id="${attr(contact.id)}">View contact</button>`:''}</div>`;
   return `<section class="reading"><div class="thread-toolbar"><button class="icon-btn" data-action="backList" aria-label="Back to ${ui.folder}" title="Back to ${ui.folder}">←</button><span class="toolbar-separator"></span><button class="icon-btn" data-action="star" data-id="${attr(t.id)}" aria-label="${t.starred?'Unstar':'Star'} conversation" title="${t.starred?'Unstar':'Star'} conversation">${t.starred?'★':'☆'}</button><span class="spacer"></span><button class="button compact" data-action="fullScreen" aria-label="${ui.fullScreen?'Exit full screen':'Full screen'} conversation">${ui.fullScreen?'↙ Exit full screen':'⤢ Full screen'}</button>
     <button class="button compact ${ui.sidePane==='focus'?'gold':''}" data-action="focus">▣ &nbsp; Focus</button><button class="button compact ${ui.sidePane==='ask'?'gold':''}" data-action="ask">⌕ &nbsp; Ask ALIE</button></div>
     <div class="thread-title"><h1>${esc(t.subject)}</h1><span class="thread-tag">External</span><span class="thread-tag subtle">${ui.folder==='inbox'?'Inbox':'Sent'}</span><span class="spacer"></span><span class="thread-count">${t.messages.length} messages</span></div>
     <div class="case-bar">${c ? `Linked to <b>Case #${esc(c.id)} · ${esc(c.title)}</b><button class="button text compact" data-action="changeCase">Change</button>` : `<b>Needs filing</b><button class="button gold compact" data-action="changeCase">Add to case</button>`}<span class="spacer"></span>${t.sourceContactId ? `Via ${esc(db.contacts.find(x=>x.id===t.sourceContactId)?.name || 'employer link')} · ` : ''}${esc(t.status)}</div>
+    ${senderCard}
     <div class="reading-inner" style="--side-width:${ui.sideWidth}%"><div class="messages thread-messages">
     ${t.messages.map((m,i)=>{const key=`${t.id}:${i}`;const open=ui.messageOpen[key]??(i===0||i===t.messages.length-1);const own=m.from==='Dre Grégoire';return `<article class="thread-message ${open?'':'collapsed'}"><div class="thread-message-header"><span class="circle ${own?'out':''}">${esc(m.from[0])}</span>
       <button class="thread-message-toggle" data-action="toggleMessage" data-index="${i}" aria-label="${open?'Collapse':'Expand'} message from ${attr(m.from)}"><strong>${esc(m.from)}</strong><small>${own?`to ${esc(t.participant)}`:'to Dre Grégoire'}</small>${open?'':`<span class="message-preview">${esc(m.body.replace(/\s+/g,' ').slice(0,140))}</span>`}</button>
@@ -212,7 +218,7 @@ function review() {
 function contacts() {
   const c = db.contacts.find(x=>x.id===ui.selectedContact) || db.contacts[0];
   const status=c?.kind==='employer'?linkStatus(c):'';
-  const demoUrl=c?`${location.origin}${location.pathname}#dropoff=${encodeURIComponent(c.id)}`:'';
+  const demoUrl=c?`${demoBaseUrl()}#dropoff=${encodeURIComponent(c.id)}`:'';
   const quickLink=c?.kind==='employer'?`<div class="contact-link-quick"><div class="contact-link-heading"><strong>Employer communication link</strong><span class="${status==='Active'?'dropoff-on':'dropoff-off'}">${status}</span></div>${status==='Not assigned'?`<p>Enter the employer and responsible contact below, then assign a link.</p><button class="button gold" data-action="assignDropoff" data-id="${attr(c.id)}">Assign link · 30 days</button>`:`<label for="employer-demo-link">Local demo link</label><div class="contact-link-copy"><input id="employer-demo-link" readonly value="${attr(demoUrl)}" aria-label="Local demo link"><button class="button primary" data-action="copyDropoff" data-id="${attr(c.id)}">Copy link</button></div><small>Expires ${esc(c.dropoffExpiresAt)} · This local address is for preview only.</small>`}</div>`:'';
   return `<div class="library-page"><div class="library-wrap"><div class="page-heading"><div><h1>Contacts</h1><small>People and employers across ALIE</small></div><div><button class="button" data-action="csv">⇧ Import CSV</button> <button class="button primary" data-action="newContact">＋ Add contact</button></div></div>
     <div class="library-grid"><div class="list-panel">${db.contacts.map(x=>`<button class="row ${c?.id===x.id?'selected':''}" data-action="selectContact" data-id="${attr(x.id)}"><b>${esc(x.name||x.email||x.phone||'Unnamed contact')}</b><small>${x.kind==='employer'?'Employer · ':''}${esc(x.email||x.phone||'No delivery channel saved')}</small></button>`).join('')}</div>
@@ -301,6 +307,7 @@ document.addEventListener('click', e => {
   else if(action==='sentAction'){ui.pendingAction=btn.dataset.value;ui.modal='sentAction';render();}
   else if(action==='confirmSentAction'){const t=getThread();t.audit=[...(t.audit||[]),`${ui.pendingAction} simulated locally`];if(ui.pendingAction==='Revoke')t.status='Revoked · local demo';save();ui.modal='';render();showToast(`${ui.pendingAction} added to the local audit only.`);}
   else if(action==='changeCase'){ui.modal='case';render();}
+  else if(action==='openThreadContact'){ui.selectedContact=btn.dataset.id;ui.fullScreen=false;setScreen('contacts');}
   else if(action==='linkCase'){fileIntoCase(getThread(),btn.dataset.id);save();ui.modal='';render();showToast('Conversation and file names added to case.');}
   else if(action==='createCase'){const title=document.getElementById('new-case-title')?.value.trim();if(!title){showToast('Enter a case title.');return;}const id=String(2050+db.nextId++);db.cases.push({id,title,files:[]});fileIntoCase(getThread(),id);save();ui.modal='';render();showToast('Fictional case created and conversation linked.');}
   else if(action==='ask'){ui.sidePane=ui.sidePane==='ask'?'':'ask';render();}
@@ -341,7 +348,7 @@ document.addEventListener('click', e => {
   else if(action==='assignDropoff'){const c=db.contacts.find(x=>x.id===btn.dataset.id);if(!c.name.trim()||!c.responsibleName?.trim()||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.responsibleEmail||'')){showToast('Add the employer name and responsible contact name and email first.');return;}c.dropoffExpiresAt=daysFrom(today(),30);c.dropoffActive=true;save();render();showToast('Local employer link assigned for 30 days. Nothing was sent.');}
   else if(action==='extendDropoff'){const c=db.contacts.find(x=>x.id===btn.dataset.id);c.dropoffExpiresAt=daysFrom(c.dropoffExpiresAt>today()?c.dropoffExpiresAt:today(),30);c.dropoffActive=true;save();render();showToast(`Local link extended to ${c.dropoffExpiresAt}.`);}
   else if(action==='previewDropoff'){ui.dropoffContact=btn.dataset.id;ui.dropoffDraft={sender:'',email:'',question:'',files:[]};ui.screen='dropoff';location.hash=`dropoff=${encodeURIComponent(btn.dataset.id)}`;render();}
-  else if(action==='copyDropoff'){const c=db.contacts.find(x=>x.id===btn.dataset.id);if(linkStatus(c)!=='Active'){showToast('Extend or resume this link before copying it.');return;}const url=`${location.origin}${location.pathname}#dropoff=${encodeURIComponent(c.id)}`;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(()=>showToast('Local demo link copied.')).catch(()=>showToast('Copy unavailable in this browser.'));else showToast('Copy unavailable in this browser.');}
+  else if(action==='copyDropoff'){const c=db.contacts.find(x=>x.id===btn.dataset.id);if(linkStatus(c)!=='Active'){showToast('Extend or resume this link before copying it.');return;}const url=`${demoBaseUrl()}#dropoff=${encodeURIComponent(c.id)}`;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(()=>showToast('Local demo link copied.')).catch(()=>showToast('Copy unavailable in this browser.'));else showToast('Copy unavailable in this browser.');}
   else if(action==='toggleDropoff'){const c=db.contacts.find(x=>x.id===btn.dataset.id);c.dropoffActive=!c.dropoffActive;save();render();showToast(c.dropoffActive?'Local demo link resumed.':'Local demo link paused.');}
   else if(action==='backContacts'){history.replaceState(null,'',location.pathname);ui.screen='contacts';ui.dropoffContact='';render();}
   else if(action==='dropoffFiles'){document.getElementById('dropoff-file').click();}
