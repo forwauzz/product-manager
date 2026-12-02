@@ -79,3 +79,49 @@
 .ask-compose textarea:focus{border:0}
 .ask-compose .button{grid-column:2;grid-row:1;align-self:end;width:29px;height:29px;border-radius:50%;padding:0;font-size:17px}
 .ask-compose small{grid-column:1 / -1;margin:0;color:#a0a79d;font-size:9px}
+/* ALIE application typography and light-theme tokens, applied to the local concept. */
+@font-face{font-family:ALIE Manrope;src:url('fonts/manrope-latin.woff2') format('woff2');font-style:normal;font-weight:200 800;font-display:swap}
+@font-face{font-family:ALIE Libre Baskerville;src:url('fonts/libre-baskerville-latin.woff2') format('woff2');font-style:normal;font-weight:400 700;font-display:swap}
+:root{--black:#181711;--charcoal:#2a2a22;--gold:#ad9f48;--gold-light:#f6f3e5;--paper:#fbfaf9;--warm:#fbfaf9;--line:#e5e4de;--muted:#6b6b60;--ink:#181711;--green:#446c56}
+body{font-family:ALIE Manrope,Manrope,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.brand{font-family:ALIE Libre Baskerville,Georgia,serif;font-size:16px}
+.sidebar{background:var(--black);color:#f0efea}
+.brand,.sidebar-foot{border-color:#2a2a22}
+.nav-item{color:#a6a59b}
+.nav-item .icon{color:#858479}
+.nav-item:hover,.nav-item.active{background:#2a2a22;color:#fbfaf9}
+.top{background:#fbfaf9;color:#181711;border-bottom:1px solid #e5e4de}
+.top .top-link{color:#6b6b60}
+.top .top-link.active{color:#181711;border-bottom-color:#ad9f48}
+.top-right{color:#6b6b60}
+.concept{color:#786b31;border-color:#d9d0a8;background:#faf8ef}
+.portal-folders{background:#f6f5f1;border-right-color:#e5e4de}
+.portal-compose{background:#f3edd4;border-color:#dfd3a4;color:#181711}
+.portal-compose:hover{background:#ece2be}
+.portal-folder{color:#56574d}
+.portal-folder.active{background:#eae5d4;color:#181711}
+.inbox-page,.inbox-top,.thread-toolbar,.thread-title,.thread-messages{background:#fbfaf9}
+.inbox-search{background:#f0efea;color:#181711}
+.inbox-categories button.active{color:#181711}
+.inbox-row{background:#fff}
+.inbox-row:nth-child(even){background:#f9f8f6}
+.inbox-row:hover{background:#f5f1e4}
+.row-open,.thread-message-toggle{color:#181711}
+.row-case{background:#f3f0e5;color:#6f632e}
+.reading{background:#fbfaf9}
+.case-bar{background:#f0efea;color:#6b6b60}
+.case-bar b{color:#181711}
+.thread-tag{color:#6e6028;background:#f3edd4}
+.thread-tag.subtle{background:#f0efea;color:#6b6b60}
+.thread-message-body{font-size:12px;color:#25251f}
+.circle{background:#efebe0;color:#716632}
+.circle.out{background:#e8e6df;color:#57564d}
+.attachment{background:#fbfaf9;border-color:#e5e4de}
+.focus{background:#f0efea}
+.ask-pane{background:#fff}
+.ask-prompt-group h2{color:#8b7b32}
+.button.primary{background:#181711;border-color:#181711;color:#fbfaf9}
+.button.primary:hover{background:#34332a}
+.button.gold{background:#f3edd4;border-color:#dfd3a4;color:#685c2b}
+.button.text{color:#6b6b60}
+@media(max-width:1050px){.brand{font-size:0}.brand .monogram{font-size:18px}}

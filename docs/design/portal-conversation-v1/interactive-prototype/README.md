@@ -4,6 +4,8 @@ Open `index.html` through a local static server. From this directory: `python -m
 
 This is a **local design prototype**, not a connected ALIE feature. It makes no network requests, sends no messages, creates no production records, and uses fictional case and contact data. "Send securely" simulates delivery by adding a record to Sent. Selected local files are represented by their names only; bytes are not uploaded or saved. Demo state is stored in the browser's local storage and can be reset from the interface.
 
+The visual style uses ALIE's Manrope and Libre Baskerville fonts and its light-theme bone, charcoal, and muted gold colors. The fonts are bundled locally, so viewing the prototype does not require a font service.
+
 Try these paths:
 
 1. Start in the full-width Inbox, search or filter the rows, then open a conversation. The thread has a mail-style subject, message history with expandable older messages, and a Reply button at the bottom. Open Ask ALIE or Focus in the same collapsible right pane. Ask ALIE keeps its suggested prompts and input at the bottom, leaving space for answers above. Switch between the panes, open a PDF placeholder, then return to the inbox. A thread with both received and sent messages appears in both Inbox and Sent.
