@@ -66,3 +66,21 @@ The V1 through V4 JPEGs remain in `mockups/` for design history. V4 replaces the
 ## Current product reference
 
 See [CURRENT_FLOW_AUDIT.md](CURRENT_FLOW_AUDIT.md) for the inspected live Portal steps and the gaps these designs address.
+
+## Clickable local prototype
+
+[Open the interactive prototype files](interactive-prototype/README.md). It is a local concept with fictional data and simulated sends. It does not use production cases or deliver a message.
+
+| Current Portal action | Proposed prototype location | Prototype boundary |
+| --- | --- | --- |
+| Inbox and Sent exchanges | Portal list and selected conversation | Internal thread grouping is simulated; external thread visibility remains undecided. |
+| Send securely: choose case and case documents | New message, Case and Attach from case | Local files record filenames only. |
+| Send securely: External, Team or Private | Delivery choice in the composer, then review | Team uses a fictional member; Private saves locally. Real permissions need validation. |
+| External recipient name, organization, email and optional mobile | To, Contacts, and Recipient details | Contacts can be edited and imported locally. |
+| Request files: title, needed text, type, due date, maximum, formats, optional initials | Subject and Request files block | The block can accompany a written message and attachments. |
+| Request files: optional case or workspace inbox, internal Attention recipient | Case selector and Internal attention | Real routing rules are not connected. |
+| Verification, expiry, max views and audit | Review secure delivery and Sent history | No link or code is created; audit actions are local simulations. |
+| Sent: Resend, Extend and Revoke | Sent conversation actions | These add local audit entries only. |
+| Existing case chronology Focus Mode | Conversation Focus pane, source picker, PDF tabs and pages | PDF pages are fictional placeholders; the Portal integration is proposed. |
+
+The prototype also exercises case linking, inline reply, Ask ALIE placeholder, standalone Contacts, and reply templates. It keeps the familiar ALIE left navigation and uses a quiet black, charcoal, bone, and gold visual system. The current production Portal is unchanged.
