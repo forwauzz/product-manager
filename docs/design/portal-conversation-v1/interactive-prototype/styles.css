@@ -65,3 +65,17 @@
 .ask-compose small{margin-left:auto;align-self:center;color:#929a91;font-size:9px}
 @media(max-width:900px){.portal-layout.thread-open{grid-template-columns:minmax(0,1fr)}.portal-layout.thread-open .portal-folders{display:none}.thread-open .focus{min-width:275px;width:45%}.thread-open .focus.expanded{min-width:340px;width:62%}}
 @media(max-width:650px){.thread-open .focus{min-width:235px;width:48%}.thread-open .focus.expanded{min-width:270px;width:65%}.thread-title{padding:15px}.thread-messages{padding:0 15px 20px}.thread-toolbar{padding:0 10px}.thread-message-header time{font-size:9px}.thread-count{display:none}}
+.ask-pane{background:#fff}
+.ask-head-icon{color:#9d8238;font-size:15px;margin-right:5px}
+.ask-content{display:flex;flex-direction:column;padding:14px 15px 10px}
+.ask-empty-spacer{flex:1;min-height:90px}
+.ask-prompt-group h2{font-size:15px;color:#947b35;font-weight:650;margin:0 0 12px}
+.ask-suggestions{display:grid;gap:2px;max-width:none;margin:0}
+.ask-suggestions button{border:0;background:transparent;border-radius:6px;text-align:left;padding:8px 4px;color:#536257;font-size:10px;line-height:1.45}
+.ask-suggestions button:hover{background:#f6f1e2;border-color:transparent}
+.ask-answer{margin:4px 0 15px}
+.ask-compose{display:grid;grid-template-columns:minmax(0,1fr) 30px;gap:5px;margin:0 14px 14px;border:1px solid #dfe3dc;border-radius:12px;padding:8px 10px;background:#fff}
+.ask-compose textarea{grid-column:1;grid-row:1;min-height:54px;border:0;resize:vertical;padding:4px 0;outline:0}
+.ask-compose textarea:focus{border:0}
+.ask-compose .button{grid-column:2;grid-row:1;align-self:end;width:29px;height:29px;border-radius:50%;padding:0;font-size:17px}
+.ask-compose small{grid-column:1 / -1;margin:0;color:#a0a79d;font-size:9px}

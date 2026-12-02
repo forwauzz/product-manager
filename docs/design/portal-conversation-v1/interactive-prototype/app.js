@@ -144,12 +144,11 @@ function conversation(t) {
 }
 
 function askPane(t,c) {
-  return `<aside class="focus ask-pane ${ui.focusExpanded?'expanded':''}"><div class="focus-head"><strong>⌕ &nbsp; Ask ALIE</strong><span class="spacer"></span><button class="icon-btn" data-action="focusExpand" aria-label="Expand Ask ALIE" title="Expand pane">⤢</button><button class="icon-btn" data-action="ask" aria-label="Close Ask ALIE" title="Close pane">−</button></div>
+  return `<aside class="focus ask-pane ${ui.focusExpanded?'expanded':''}"><div class="focus-head"><strong><span class="ask-head-icon">✦</span> Ask ALIE</strong><span class="spacer"></span><button class="icon-btn" data-action="focusExpand" aria-label="Expand Ask ALIE" title="Expand pane">⤢</button><button class="icon-btn" data-action="ask" aria-label="Close Ask ALIE" title="Close pane">×</button></div>
     <div class="ask-context">${c?`Case #${esc(c.id)} · ${esc(c.title)}`:'This conversation is not linked to a case yet'}</div>
-    <div class="ask-content"><div class="ask-intro"><span class="ask-mark">✦</span><h2>Ask about this case</h2><p>Review the conversation and case material side by side. A live answer would link back to its source pages.</p></div>
-    ${ui.askAnswer?`<div class="ask-answer"><small>EXAMPLE RESPONSE · FICTIONAL</small><p>${esc(ui.askAnswer)}</p><div class="ask-citation">▧ Evaluation request.pdf &nbsp; · &nbsp; Job description.pdf</div></div>`:''}
-    <div class="ask-suggestions"><button data-action="askSuggestion" data-question="What does the employer need answered?">What does the employer need answered?</button><button data-action="askSuggestion" data-question="Which documents relate to the current duties?">Which documents relate to the current duties?</button></div></div>
-    <div class="ask-compose"><textarea data-field="askQuestion" placeholder="Ask about this case…">${esc(ui.askQuestion)}</textarea><button class="button primary" data-action="askDemo">Ask →</button><small>Local concept. No AI call or case analysis.</small></div></aside>`;
+    <div class="ask-content">${ui.askAnswer?`<div class="ask-answer"><small>EXAMPLE RESPONSE · FICTIONAL</small><p>${esc(ui.askAnswer)}</p></div>`:''}<div class="ask-empty-spacer"></div>
+    <div class="ask-prompt-group"><h2>Find information</h2><div class="ask-suggestions"><button data-action="askSuggestion" data-question="What does the employer need answered?">↳ &nbsp; What does the employer need answered?</button><button data-action="askSuggestion" data-question="Which documents relate to the current duties?">↳ &nbsp; Which documents relate to the current duties?</button><button data-action="askSuggestion" data-question="Summarize this conversation for me.">↳ &nbsp; Summarize this conversation for me</button></div></div></div>
+    <div class="ask-compose"><textarea data-field="askQuestion" placeholder="Ask ALIE…">${esc(ui.askQuestion)}</textarea><button class="button primary" data-action="askDemo" aria-label="Ask ALIE">↑</button><small>Local concept · No AI call or case analysis</small></div></aside>`;
 }
 
 function focusPane(t, c) {
