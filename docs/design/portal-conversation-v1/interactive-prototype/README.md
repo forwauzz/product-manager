@@ -6,7 +6,7 @@ This is a **local design prototype**, not a connected ALIE feature. It makes no 
 
 Try these paths:
 
-1. Open the top Inbox thread, toggle Focus, switch PDF tabs/pages, open Ask ALIE, and reply.
+1. Start in the full-width Inbox, search or filter the rows, open a conversation, then use Back to inbox. Toggle Focus, switch PDF tabs/pages, open Ask ALIE, and reply. A thread with both received and sent messages appears in both Inbox and Sent.
 2. Open the unlinked employer intake, link an existing case or create a fictional case, then reply.
 3. New message → choose a contact → attach a case file and/or request files → Review & send → change secure access → Simulate send → Sent.
 4. Add or edit a shared contact; import a small CSV with columns for name, email, phone, and address.

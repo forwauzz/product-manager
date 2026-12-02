@@ -71,6 +71,8 @@ See [CURRENT_FLOW_AUDIT.md](CURRENT_FLOW_AUDIT.md) for the inspected live Portal
 
 [Open the interactive prototype files](interactive-prototype/README.md). It is a local concept with fictional data and simulated sends. It does not use production cases or deliver a message.
 
+The Inbox now follows the familiar mail layout shown by Uzziel: a compact folder sidebar, full-width rows with sender, subject, preview, file indicator and time, plus search and simple filters. Opening a row replaces the list with the conversation and a Back control. ALIE's black left navigation and gold accents remain. A conversation with both inbound and outbound messages is accessible from both Inbox and Sent. The page does not use Gmail data or branding.
+
 | Current Portal action | Proposed prototype location | Prototype boundary |
 | --- | --- | --- |
 | Inbox and Sent exchanges | Portal list and selected conversation | Internal thread grouping is simulated; external thread visibility remains undecided. |

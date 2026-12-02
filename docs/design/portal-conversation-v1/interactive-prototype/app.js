@@ -32,9 +32,21 @@ const seed = () => ({
       id: 't3', subject: 'Records requested', participant: 'Service RH · Centre Sud', address: 'team@example.invalid', caseId: '1932', stamp: 'Nov 25', folder: 'sent', status: 'Accessed',
       messages: [{ from: 'Dre Grégoire', date: 'Nov 25 · 11:20', body: 'Please send the updated work duties and the most recent clinical summary.', files: [], request: { what: 'Updated work duties and clinical summary', formats: 'PDF or image', max: 5, due: '' } }],
       audit: ['Email delivered', 'Code verified', 'Secure link viewed']
+    },
+    {
+      id: 't4', subject: 'Updated duties for review', participant: 'Équipe RH · Atelier Nord', address: 'hr@example.invalid', caseId: '1932', stamp: 'Mon · 14:18', folder: 'inbox', status: 'Files received',
+      messages: [{ from: 'Équipe RH', date: 'Mon · 14:18', body: 'The revised duties are attached. Please let us know if you need anything else.', files: ['Revised duties.pdf'] }]
+    },
+    {
+      id: 't5', subject: 'Question about the next step', participant: 'Service RH · Centre Sud', address: 'team@example.invalid', caseId: '2048', stamp: 'Nov 28', folder: 'inbox', status: 'Question received',
+      messages: [{ from: 'Service RH', date: 'Nov 28 · 11:07', body: 'Could you confirm what information you need to complete the review?', files: [] }]
+    },
+    {
+      id: 't6', subject: 'Additional records available', participant: 'Clinique des Rives', address: 'contact@example.invalid', caseId: '', stamp: 'Nov 27', folder: 'inbox', status: 'Needs a case',
+      messages: [{ from: 'Clinique des Rives', date: 'Nov 27 · 8:30', body: 'We can provide the additional records when you are ready.', files: [] }]
     }
   ],
-  nextId: 5
+  nextId: 7
 });
 
 let db;
@@ -42,7 +54,7 @@ try { db = JSON.parse(localStorage.getItem(STORAGE_KEY)) || seed(); } catch { db
 if (!db?.threads || !db?.cases || !db?.contacts || !db?.templates) db = seed();
 const freshCompose = () => ({ audience: 'external', to: '', toName: '', organization: '', mobile: '', attention: '', caseId: '', subject: '', body: '', files: [], requestOn: false, requestWhat: '', requestType: 'Documents', requestFormats: 'PDF, TIFF or JPEG', requestMax: 5, requestDue: '', patientInitials: '', mode: 'new', threadId: '' });
 let ui = {
-  screen: 'mail', folder: 'inbox', selected: 't1', search: '', focus: false, focusExpanded: false,
+  screen: 'mail', folder: 'inbox', selected: '', category: 'all', selectedRows: [], search: '', focus: false, focusExpanded: false,
   focusFiles: ['Evaluation request.pdf'], focusFile: 'Evaluation request.pdf', focusPage: 1, focusPicking: false,
   ask: false, askQuestion: '', askAnswer: '', replyDrafts: {}, modal: '', modalSelected: [], toast: '',
   compose: freshCompose(), reviewSecurity: { channel: 'Separate email code', expiry: 14, views: 5 }, pendingAction: '',
@@ -55,6 +67,9 @@ const attr = v => esc(v).replace(/`/g, '&#96;');
 const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
 const getThread = () => db.threads.find(t => t.id === ui.selected);
 const getCase = id => db.cases.find(c => c.id === id);
+const inFolder = (thread, folder) => folder === 'inbox'
+  ? thread.messages.some(m => m.from !== 'Dre Grégoire')
+  : thread.messages.some(m => m.from === 'Dre Grégoire');
 const showToast = message => { ui.toast = message; render(); setTimeout(() => { if (ui.toast === message) { ui.toast = ''; render(); } }, 2700); };
 const setScreen = (screen, folder = ui.folder) => { ui.screen = screen; ui.folder = folder; ui.modal = ''; render(); };
 const newCompose = (mode = 'new', thread = null) => {
@@ -88,20 +103,30 @@ function shell(content) {
 }
 
 function mail() {
-  const threads = db.threads.filter(t => t.folder === ui.folder && `${t.participant} ${t.subject} ${t.caseId}`.toLowerCase().includes(ui.search.toLowerCase()));
+  const all = db.threads.filter(t => inFolder(t, ui.folder));
+  const threads = all.filter(t => `${t.participant} ${t.subject} ${t.caseId} ${t.messages.at(-1)?.body||''}`.toLowerCase().includes(ui.search.toLowerCase()))
+    .filter(t => ui.folder === 'sent' || ui.category === 'all' || (ui.category === 'needs-case' && !t.caseId) || (ui.category === 'files' && t.messages.some(m => (m.files||[]).length || m.request)));
   const t = getThread();
-  const inList = threads.some(x => x.id === ui.selected);
-  const list = `<section class="mail-list"><div class="mail-list-head"><h1>${ui.folder === 'inbox' ? 'Inbox' : 'Sent'}</h1><button class="button primary" data-action="new">＋ New</button></div>
-    <input class="mail-search" data-field="search" placeholder="Search messages, people or cases" value="${attr(ui.search)}">
-    <div class="mail-tabs"><button data-action="folder" data-folder="inbox" class="${ui.folder === 'inbox' ? 'active' : ''}">Inbox ${db.threads.filter(x=>x.folder==='inbox').length}</button><button data-action="folder" data-folder="sent" class="${ui.folder === 'sent' ? 'active' : ''}">Sent ${db.threads.filter(x=>x.folder==='sent').length}</button></div>
-    ${threads.map(x => `<button class="thread-row ${x.id === ui.selected ? 'selected' : ''}" data-action="thread" data-id="${attr(x.id)}"><div class="thread-row-top">${esc(x.participant)}<time>${esc(x.stamp)}</time></div><strong>${esc(x.subject)}</strong><p>${esc(x.messages[x.messages.length-1]?.body.slice(0,83))}…</p><span class="pill ${x.caseId ? '' : 'gold'}">${x.caseId ? `CASE #${esc(x.caseId)}` : 'NEEDS A CASE'}</span></button>`).join('') || '<div class="empty-state" style="height:230px">No matching messages</div>'}</section>`;
-  return `<div class="mail-layout">${list}${inList && t ? conversation(t) : '<div class="empty-state"><div><h2>Select a conversation</h2><p>Open a message to review its history, case, files, and next actions.</p></div></div>'}</div>`;
+  const folders = `<aside class="portal-folders"><button class="portal-compose" data-action="new">✎ &nbsp; Compose</button><div class="portal-folder-label">MAIL</div>
+    <button class="portal-folder ${ui.folder==='inbox'?'active':''}" data-action="folder" data-folder="inbox"><span>▣ &nbsp; Inbox</span><b>${db.threads.filter(x=>inFolder(x,'inbox')).length}</b></button>
+    <button class="portal-folder ${ui.folder==='sent'?'active':''}" data-action="folder" data-folder="sent"><span>➤ &nbsp; Sent</span><b>${db.threads.filter(x=>inFolder(x,'sent')).length}</b></button>
+    <div class="portal-folder-label lower">TOOLS</div><button class="portal-folder" data-action="nav" data-screen="contacts">♧ &nbsp; Contacts</button><button class="portal-folder" data-action="templates">▤ &nbsp; Reply templates</button>
+    <div class="portal-folder-foot">Secure messages stay linked to their case.</div></aside>`;
+  const list = `<section class="inbox-page"><div class="inbox-top"><div><h1>${ui.folder==='inbox'?'Inbox':'Sent'}</h1><small>${ui.folder==='inbox'?'Secure conversations in your workspace':'Messages and delivery history'}</small></div>
+    <input class="inbox-search" data-field="search" placeholder="Search messages, people or cases" value="${attr(ui.search)}"></div>
+    <div class="inbox-toolbar"><button class="icon-btn" data-action="refreshList" aria-label="Refresh list" title="Refresh list">⟳</button><span>${ui.selectedRows.length?`${ui.selectedRows.length} selected`: `${threads.length} conversation${threads.length===1?'':'s'}`}</span><span class="spacer"></span><span>${threads.length?`1–${threads.length} of ${threads.length}`:'0 conversations'}</span></div>
+    ${ui.folder==='inbox'?`<div class="inbox-categories">${[['all','All'],['needs-case','Needs a case'],['files','With files']].map(([key,label])=>`<button class="${ui.category===key?'active':''}" data-action="category" data-value="${key}">${label}</button>`).join('')}</div>`:''}
+    <div class="inbox-rows">${threads.map(x=>{const last=x.messages.at(-1)||{};const fileCount=x.messages.reduce((n,m)=>n+(m.files||[]).length,0);return `<div class="inbox-row ${x.unread?'unread':''}">
+      <input type="checkbox" aria-label="Select ${attr(x.subject)}" data-row-check="${attr(x.id)}" ${ui.selectedRows.includes(x.id)?'checked':''}><button class="row-star ${x.starred?'on':''}" data-action="star" data-id="${attr(x.id)}" aria-label="${x.starred?'Unstar':'Star'} ${attr(x.subject)}">${x.starred?'★':'☆'}</button>
+      <button class="row-open" data-action="thread" data-id="${attr(x.id)}"><strong>${esc(x.participant)}</strong><span class="row-subject">${esc(x.subject)} <span class="row-snippet">– ${esc((last.body||'').replace(/\s+/g,' ').slice(0,150))}</span></span>
+      <span class="row-meta">${fileCount?`<span title="${fileCount} file${fileCount===1?'':'s'}">▧</span>`:''}<span class="row-case">${x.caseId?`#${esc(x.caseId)}`:'Needs case'}</span><time>${esc(x.stamp)}</time></span></button></div>`}).join('') || '<div class="inbox-empty">No conversations match this view.</div>'}</div></section>`;
+  return `<div class="portal-layout">${folders}<div class="portal-work">${t&&inFolder(t,ui.folder)?conversation(t):list}</div></div>`;
 }
 
 function conversation(t) {
   const c = getCase(t.caseId);
   const focus = ui.focus ? focusPane(t, c) : '';
-  return `<section class="reading"><div class="reading-head"><h2>${esc(t.subject)}</h2><span class="spacer"></span>
+  return `<section class="reading"><div class="reading-head"><button class="icon-btn" data-action="backList" aria-label="Back to ${ui.folder}">←</button><h2>${esc(t.subject)}</h2><span class="spacer"></span>
     <button class="button gold compact" data-action="focus">▣ &nbsp; Focus ${ui.focus ? 'On' : 'Open'}</button></div>
     <div class="case-bar">${c ? `Linked to <b>Case #${esc(c.id)} · ${esc(c.title)}</b><button class="button text compact" data-action="changeCase">Change</button>` : `<b>No case linked</b><button class="button gold compact" data-action="changeCase">Link or create case</button>`}<span class="spacer"></span>${esc(t.status)}</div>
     <div class="reading-inner"><div class="messages"><div class="participants">${esc(t.participant)} &nbsp; ↔ &nbsp; Dre Grégoire · ${t.messages.length} message${t.messages.length === 1 ? '' : 's'}</div>
@@ -208,8 +233,12 @@ document.addEventListener('click', e => {
   const btn=e.target.closest('[data-action]'); if(!btn)return;
   const action=btn.dataset.action;
   if(action==='modalBackdrop' && e.target!==btn)return;
-  if(action==='nav'){const s=btn.dataset.screen;if(s==='other')ui.modal='other';else if(s==='askNav'){ui.screen='mail';ui.ask=true;}else setScreen(s);render();}
-  else if(action==='folder'){ui.folder=btn.dataset.folder;ui.selected=db.threads.find(t=>t.folder===ui.folder)?.id||'';ui.search='';render();}
+  if(action==='nav'){const s=btn.dataset.screen;if(s==='other')ui.modal='other';else if(s==='askNav'){ui.screen='mail';ui.ask=true;}else{if(s==='mail')ui.selected='';setScreen(s);}render();}
+  else if(action==='folder'){ui.folder=btn.dataset.folder;ui.selected='';ui.selectedRows=[];ui.category='all';ui.search='';render();}
+  else if(action==='category'){ui.category=btn.dataset.value;ui.selected='';ui.selectedRows=[];render();}
+  else if(action==='backList'){ui.selected='';ui.focus=false;render();}
+  else if(action==='refreshList'){showToast('Local demo is up to date.');}
+  else if(action==='star'){const t=db.threads.find(x=>x.id===btn.dataset.id);t.starred=!t.starred;save();render();}
   else if(action==='thread'){ui.selected=btn.dataset.id;ui.focus=false;ui.ask=false;ui.focusPage=1;ui.focusFiles=[];ui.focusFile='';render();}
   else if(action==='new')newCompose();
   else if(action==='audience'){ui.compose.audience=btn.dataset.value;ui.compose.to='';ui.compose.toName='';if(ui.compose.audience==='private')ui.compose.requestOn=false;render();}
@@ -245,7 +274,7 @@ document.addEventListener('click', e => {
   else if(action==='review'){const d=ui.compose;if(d.audience!=='private'&&!d.to.trim()){showToast('Choose a recipient.');return;}if(d.audience==='external'&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.to.trim())){showToast('Enter a valid recipient email.');return;}if(!d.subject.trim()){showToast('Add a subject.');return;}if(!d.body.trim()&&!d.files.length&&!d.requestOn){showToast('Write a message, attach a file, or request files.');return;}if(d.requestOn&&!d.requestWhat.trim()){showToast('Describe the files requested.');return;}setScreen('review');}
   else if(action==='backCompose')setScreen('compose');
   else if(action==='cancelCompose')setScreen('mail');
-  else if(action==='send'){const d=ui.compose;let t=d.threadId?db.threads.find(x=>x.id===d.threadId):null;const msg={from:'Dre Grégoire',date:'Just now · simulated',body:d.body,files:[...d.files]};if(d.requestOn)msg.request={what:d.requestWhat,formats:d.requestFormats,max:d.requestMax,due:d.requestDue};if(t){t.messages.push(msg);t.folder='sent';t.status='Simulated · not delivered';t.stamp='Just now';}else{const id=`t${db.nextId++}`;t={id,subject:d.subject,participant:d.audience==='private'?'Only me':d.toName||d.to,address:d.to,caseId:d.caseId,stamp:'Just now',folder:'sent',status:d.audience==='private'?'Private · local demo':'Simulated · not delivered',messages:[msg]};db.threads.unshift(t);}t.audit=d.audience==='private'?['Local private save only','No email, SMS or secure link sent']:['Local simulation only','No email, SMS or secure link sent'];save();ui.selected=t.id;ui.folder='sent';ui.compose=freshCompose();setScreen('mail','sent');showToast(d.audience==='private'?'Saved a private item in this local prototype.':'Added to Sent in this local prototype. Nothing was delivered.');}
+  else if(action==='send'){const d=ui.compose;let t=d.threadId?db.threads.find(x=>x.id===d.threadId):null;const msg={from:'Dre Grégoire',date:'Just now · simulated',body:d.body,files:[...d.files]};if(d.requestOn)msg.request={what:d.requestWhat,formats:d.requestFormats,max:d.requestMax,due:d.requestDue};if(t){t.messages.push(msg);t.status='Simulated · not delivered';t.stamp='Just now';}else{const id=`t${db.nextId++}`;t={id,subject:d.subject,participant:d.audience==='private'?'Only me':d.toName||d.to,address:d.to,caseId:d.caseId,stamp:'Just now',folder:'sent',status:d.audience==='private'?'Private · local demo':'Simulated · not delivered',messages:[msg]};db.threads.unshift(t);}t.audit=d.audience==='private'?['Local private save only','No email, SMS or secure link sent']:['Local simulation only','No email, SMS or secure link sent'];save();ui.selected=t.id;ui.folder='sent';ui.compose=freshCompose();setScreen('mail','sent');showToast(d.audience==='private'?'Saved a private item in this local prototype.':'Added to Sent in this local prototype. Nothing was delivered.');}
   else if(action==='modalClose'||action==='modalBackdrop'){ui.modal='';render();}
   else if(action==='templates')setScreen('templates');
   else if(action==='selectContact'){ui.selectedContact=btn.dataset.id;render();}
@@ -258,7 +287,7 @@ document.addEventListener('click', e => {
   else if(action==='newTemplate'){const id=`p${db.nextId++}`;db.templates.push({id,name:'New template',subject:'',body:''});ui.selectedTemplate=id;save();render();}
   else if(action==='saveTemplate'){save();showToast('Template saved in this browser.');}
   else if(action==='reset'){ui.modal='reset';render();}
-  else if(action==='resetConfirm'){db=seed();save();ui={...ui,screen:'mail',folder:'inbox',selected:'t1',modal:'',compose:freshCompose(),replyDrafts:{},importRows:[]};render();showToast('Local demo reset.');}
+  else if(action==='resetConfirm'){db=seed();save();ui={...ui,screen:'mail',folder:'inbox',selected:'',category:'all',selectedRows:[],modal:'',compose:freshCompose(),replyDrafts:{},importRows:[]};render();showToast('Local demo reset.');}
 });
 
 document.addEventListener('input',e=>{
@@ -270,6 +299,7 @@ document.addEventListener('input',e=>{
   if(el.dataset.template){const p=db.templates.find(x=>x.id===ui.selectedTemplate);if(p)p[el.dataset.template]=el.value;return;}
   if(el.dataset.security){ui.reviewSecurity[el.dataset.security]=el.value;return;}
   if(el.dataset.focusCheck){if(el.checked)ui.modalSelected.push(el.dataset.focusCheck);else ui.modalSelected=ui.modalSelected.filter(x=>x!==el.dataset.focusCheck);}
+  if(el.dataset.rowCheck){if(el.checked)ui.selectedRows.push(el.dataset.rowCheck);else ui.selectedRows=ui.selectedRows.filter(x=>x!==el.dataset.rowCheck);render();}
 });
 
 document.getElementById('local-file').addEventListener('change',e=>{for(const file of e.target.files){if(!ui.compose.files.includes(file.name))ui.compose.files.push(file.name);}e.target.value='';render();showToast('Only file names were added locally; no file was uploaded.');});
