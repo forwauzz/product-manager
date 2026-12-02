@@ -36,6 +36,8 @@ Internal users should see the complete case-linked history. We have not decided 
 
 ## Mockups
 
+- [V4 Portal conversation with Focus open](mockups/v4-01-portal-focus-open.jpg)
+- [V4 Portal conversation with Focus collapsed](mockups/v4-02-portal-focus-collapsed.jpg)
 - [V3 Portal inbox and Focus Mode](mockups/v3-01-portal-inbox.jpg)
 - [V3 compose with reply template](mockups/v3-02-compose.jpg)
 - [V3 shared contacts](mockups/v3-03-shared-contacts.jpg)
@@ -47,7 +49,7 @@ Internal users should see the complete case-linked history. We have not decided 
 - [V2 reply template library](mockups/v2-04-reply-templates.jpg)
 - [V2 proposed flow](mockups/v2-05-flow.jpg)
 
-The V1 and V2 JPEGs remain in `mockups/` for design history.
+The V1, V2, and V3 JPEGs remain in `mockups/` for design history. V4 replaces the small generic Focus preview with a substantial PDF pane based on the supplied `legal.alie.app` screenshots; it remains a proposed Portal UI.
 
 ## Current product reference
 
