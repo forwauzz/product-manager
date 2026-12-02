@@ -14,6 +14,14 @@ These JPEGs show a proposed interface for Dr. Gabrielle Grégoire's pilot. The e
 
 The existing **Request files** and **Share files securely** actions remain available. The relevant delivery channel still needs an address or phone number at send time.
 
+## V5 interaction model
+
+Use familiar email mechanics: Inbox, a selected conversation, New message, To, Subject, Reply, and Sent. Keep the ALIE left navigation and use a calm, Mac-style reading and composing surface. The thread shows one subject, participants, messages, attachments, and an inline reply. Keep status and legal/security explanations out of the reading area unless they help with the action at hand. Focus opens the case material beside the conversation, as shown in V4.
+
+**One composer, two optional file actions.** A plain message needs only a recipient, subject, and body; a case may be linked. **Send files** uses Attach from case or Upload in the same composer. **Request files** adds a compact request block to that composer for what is needed, allowed formats, file limit, due date, and routing to a case or workspace inbox. A message can include both a file and a request. A reply inherits the conversation and case context, while still allowing these actions. Templates insert editable text rather than starting a separate flow.
+
+Both paths lead to one **Review & send** screen. It shows recipient, case/routing, message, shared files or requested files, verification channel, expiry, view limit where applicable, and audit. The final Send action stays there. This consolidates the current three-step secure-send and four-step file-request wizards without dropping their security and routing controls. Team sharing and Private remain distinct delivery choices where available; the mockups show the external message case only. Draft saving and the precise external thread view still need product decisions and implementation.
+
 ## Shared contacts
 
 Contacts is a standalone workspace feature in the main left navigation, not a Portal-only list. Any ALIE workflow can call its contact picker. A contact may have a name, email, phone, and address; each field is optional. An entirely blank record is skipped. A user can add one contact, upload a CSV, or paste multiple rows from a spreadsheet. Batch intake has three steps: add rows, match source columns to contact fields, then review possible duplicates and errors before saving. The mockup shows example rows and no actual upload. This is proposed functionality.
@@ -36,6 +44,10 @@ Internal users should see the complete case-linked history. We have not decided 
 
 ## Mockups
 
+- [V5 new secure message with a case file](mockups/v5-01-new-secure-message.jpg)
+- [V5 clean reply thread](mockups/v5-02-reply-thread.jpg)
+- [V5 file request in the same composer](mockups/v5-03-request-files.jpg)
+- [V5 final secure delivery review](mockups/v5-04-review-send.jpg)
 - [V4 Portal conversation with Focus open](mockups/v4-01-portal-focus-open.jpg)
 - [V4 Portal conversation with Focus collapsed](mockups/v4-02-portal-focus-collapsed.jpg)
 - [V3 Portal inbox and Focus Mode](mockups/v3-01-portal-inbox.jpg)
@@ -49,7 +61,7 @@ Internal users should see the complete case-linked history. We have not decided 
 - [V2 reply template library](mockups/v2-04-reply-templates.jpg)
 - [V2 proposed flow](mockups/v2-05-flow.jpg)
 
-The V1, V2, and V3 JPEGs remain in `mockups/` for design history. V4 replaces the small generic Focus preview with a substantial PDF pane based on the supplied `legal.alie.app` screenshots; it remains a proposed Portal UI.
+The V1 through V4 JPEGs remain in `mockups/` for design history. V4 replaces the small generic Focus preview with a substantial PDF pane based on the supplied `legal.alie.app` screenshots. V5 simplifies compose and reply, and shows a single composer for sending or requesting files. All remain proposed Portal UIs.
 
 ## Current product reference
 
