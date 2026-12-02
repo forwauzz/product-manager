@@ -29,6 +29,23 @@ test('private source download requires a saved document and serves as attachment
   const response=await read();assert.equal(response.status,200);assert.match(response.headers.get('Content-Disposition'),/attachment/);assert.equal(await response.text(),'# Test');
   assert.equal((await knowledgeRequest(new Request('https://docs.example/api/kb/sources/'+id),s,product,false)).status,401);
 });
+test('prototype versions retain their linked source and render HTML with an isolated preview',async t=>{
+  const {s,call}=setup(t),product={load:async()=>({state:{features:[],pilots:[]}})};
+  const html='<!doctype html><html><body><script>window.previewWorks=true</script>Prototype</body></html>';
+  const upload=await knowledgeRequest(new Request('https://docs.example/api/kb/sources',{method:'POST',headers:{'X-Filename':encodeURIComponent('portal.html')},body:html}),s,product,true);
+  assert.equal(upload.status,201);const {id}=await upload.json();
+  assert.equal((await knowledgeRequest(new Request('https://docs.example/api/kb/sources/'+id+'?preview=1'),s,product,true)).status,404);
+  let r=(await call('POST','/records',{kind:'document',docType:'feature',title:'Portal prototype V2',body:'# Specification',featureId:'portal',prototypeVersion:'V2',prototypeDate:'2026-12-02',source:{name:'portal.html',mime:'text/html',assetId:id}})).body;
+  assert.equal(r.prototypeVersion,'V2');assert.equal(r.prototypeDate,'2026-12-02');
+  const preview=await knowledgeRequest(new Request('https://docs.example/api/kb/sources/'+id+'?preview=1'),s,product,true);
+  assert.equal(preview.status,200);assert.match(preview.headers.get('Content-Security-Policy'),/sandbox allow-scripts/);
+  assert.match(preview.headers.get('Content-Security-Policy'),/connect-src 'none'/);
+  assert.equal(preview.headers.get('Content-Disposition'),null);assert.equal(await preview.text(),html);
+  assert.equal((await knowledgeRequest(new Request('https://docs.example/api/kb/sources/'+id+'?preview=1'),s,product,false)).status,401);
+  r=(await call('PUT','/records/'+r.id,{...r,body:'# Revised specification'})).body;
+  assert.equal(r.prototypeVersion,'V2');assert.equal(r.source.assetId,id);
+  assert.equal((await call('POST','/records',{kind:'document',title:'Invalid prototype',featureId:'portal',prototypeVersion:'V3'})).status,400);
+});
 test('Drive backup preserves app copy on failure and updates the same Drive file on retry',async()=>{
   const db=new DatabaseSync(':memory:');db.exec('CREATE TABLE kb_records(id TEXT PRIMARY KEY,version INTEGER,content TEXT,updated_at TEXT)');
   const wrap=(sql,args=[])=>({bind(...a){return wrap(sql,a)},async first(){return db.prepare(sql).get(...args)},async all(){return {results:db.prepare(sql).all(...args)}},async run(){return {meta:db.prepare(sql).run(...args)}}});
@@ -43,6 +60,20 @@ test('Drive backup preserves app copy on failure and updates the same Drive file
   const updated=await backupDocumentWithToken(env,r.id,r.version,'token',request);
   assert.equal(updated.drive.status,'ok');assert.equal(calls.at(-1).method,'PATCH');
   await assert.rejects(()=>backupDocumentWithToken(env,r.id,r.version,'token',request),e=>e.status===409);
+  db.close();
+});
+test('Drive backup writes the complete R2 source stream',async()=>{
+  const db=new DatabaseSync(':memory:');db.exec('CREATE TABLE kb_records(id TEXT PRIMARY KEY,version INTEGER,content TEXT,updated_at TEXT)');
+  const wrap=(sql,args=[])=>({bind(...a){return wrap(sql,a)},async first(){return db.prepare(sql).get(...args)},async all(){return {results:db.prepare(sql).all(...args)}},async run(){return {meta:db.prepare(sql).run(...args)}}});
+  const html='<!doctype html><html><body>Complete prototype</body></html>';
+  const env={DB:{prepare:wrap},KB_ASSETS:{async get(){return {body:new ReadableStream({start(controller){controller.enqueue(new TextEncoder().encode(html));controller.close();}}),httpMetadata:{contentType:'text/html'},customMetadata:{name:'prototype.html'}}}}};
+  const store=new KnowledgeD1Store(env.DB,env.KB_ASSETS);
+  const r=(await handleKnowledge({method:'POST',path:'/records',body:{kind:'document',title:'Portal V2',body:'# Spec',featureId:'portal',prototypeVersion:'V2',prototypeDate:'2026-12-02',source:{assetId:'src_test',name:'prototype.html',mime:'text/html'}}},store)).body;
+  const uploads=[];const request=async(url,init)=>{if(url.includes('/drive/v3/files?q='))return Response.json({files:[{id:'folder-1'}]});uploads.push({url,body:init.body});return Response.json({id:'file-'+uploads.length});};
+  const backed=await backupDocumentWithToken(env,r.id,r.version,'token',request);
+  assert.equal(backed.drive.status,'ok');assert.equal(uploads.length,2);
+  assert.match(await uploads[0].body.text(),/Complete prototype/);
+  assert.match(await uploads[1].body.text(),/prototype_version: "V2"/);
   db.close();
 });
 test('assets stay private unless current published content references them',async t=>{const {s,call}=setup(t);await s.putAsset('img_test',new Uint8Array([137,80,78,71]),{mime:'image/png',name:'test'});const g=guide();g.locales.en.body='![Demo](/api/kb/assets/img_test)';let r=(await call('POST','/records',g)).body;assert.equal((await call('GET','/assets/img_test',null,true)).status,404);r=(await call('POST','/records/'+r.id+'/publish',{version:r.version,confirmPublic:true})).body;assert.equal((await call('GET','/assets/img_test',null,true)).status,200);await call('POST','/records/'+r.id+'/unpublish',{version:r.version});assert.equal((await call('GET','/assets/img_test',null,true)).status,404);});

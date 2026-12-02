@@ -26,7 +26,12 @@ export function cleanRecord(input, old) {
     const revision=old?old.revision+1:1;
     const previous=old?[...(old.history||[]),{revision:old.revision,title:old.title,body:old.body,source:old.source,updatedAt:old.updatedAt}].slice(-15):[];
     const source=(input.source&&typeof input.source==='object')?{name:str(input.source.name,180),mime:str(input.source.mime,100),text:str(input.source.text,LIMIT),assetId:str(input.source.assetId,100)}:old?.source||null;
-    const r={id:old?.id||'kb_'+crypto.randomUUID(),kind:'document',docType:type,title,summary:str(input.summary,500),body,product:str(input.product,100),owner:str(input.owner,100),status:['draft','reviewed','current','needs-update'].includes(input.status)?input.status:'draft',featureId:str(input.featureId,100),relatedIds:(input.relatedIds||[]).slice(0,30).map(x=>str(x,100)),source,revision,history:previous,drive:{...(old?.drive||{}),status:'pending'},updatedAt:new Date().toISOString()};
+    const prototypeVersion=str(input.prototypeVersion??old?.prototypeVersion,30).trim();
+    if(prototypeVersion&&!/^[A-Za-z0-9][A-Za-z0-9._-]{0,29}$/.test(prototypeVersion))fail(400,'Use a short version label, such as V2.');
+    const prototypeDate=str(input.prototypeDate??old?.prototypeDate,10).trim();
+    if(prototypeDate&&!/^\d{4}-\d{2}-\d{2}$/.test(prototypeDate))fail(400,'Use a valid date.');
+    if(prototypeVersion&&(!str(input.featureId,100)||!source?.assetId))fail(400,'A prototype version needs a feature and original file.');
+    const r={id:old?.id||'kb_'+crypto.randomUUID(),kind:'document',docType:type,title,summary:str(input.summary,500),body,product:str(input.product,100),owner:str(input.owner,100),status:['draft','reviewed','current','needs-update'].includes(input.status)?input.status:'draft',featureId:str(input.featureId,100),prototypeVersion,prototypeDate,relatedIds:(input.relatedIds||[]).slice(0,30).map(x=>str(x,100)),source,revision,history:previous,drive:{...(old?.drive||{}),status:'pending'},updatedAt:new Date().toISOString()};
     if(new TextEncoder().encode(JSON.stringify(r)).length>1500000)fail(413,'Document is too large. Split it into smaller pages.');
     return r;
   }

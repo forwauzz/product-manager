@@ -6749,6 +6749,20 @@
     host.appendChild(header((f.spaces || []).join(" · ").toUpperCase() || "FEATURE", f.name, [back, knowledgeLink, trashBtn(f, "hdr"), more]));
 
     var pad = el("div", "pad");
+    var featureTabs = el("div", "ztabs");
+    [["overview", "Feature details"], ["prototypes", "Prototypes & specs"]].forEach(function (item) {
+      var tab = el("button", null, item[1]);
+      tab.type = "button";
+      tab.setAttribute("aria-selected", String((ui.featureTab || "overview") === item[0]));
+      tab.onclick = function () { ui.featureTab = item[0]; render(); };
+      featureTabs.appendChild(tab);
+    });
+    pad.appendChild(featureTabs);
+    if (ui.featureTab === "prototypes") {
+      renderFeaturePrototypes(pad, f);
+      host.appendChild(pad);
+      return;
+    }
     var g = el("div", "grid2");
 
     var left = el("div");
@@ -7027,6 +7041,77 @@
     host.appendChild(pad);
   }
 
+  function renderFeaturePrototypes(host, f) {
+    var wrap = el("div", "feature-prototypes");
+    wrap.style.cssText = "max-width:1120px;margin:28px auto 0;";
+    var title = el("div", "zpagehead");
+    var intro = el("div");
+    intro.appendChild(el("h2", "zh1", "Prototypes & specs"));
+    intro.appendChild(el("p", "zlead", "Every dated version stays available with its matching specification."));
+    title.appendChild(intro);
+    var add = el("button", "btn", "Upload new version");
+    title.appendChild(add);
+    wrap.appendChild(title);
+    var rows = el("div");
+    wrap.appendChild(rows);
+    host.appendChild(wrap);
+    function message(text, bad) { rows.textContent = text; rows.className = bad ? "empty error" : "empty"; }
+    function show(records) {
+      rows.replaceChildren();rows.className="";
+      var versions = records.filter(function (r) { return r.kind === "document" && r.featureId === f.id && r.prototypeVersion; })
+        .sort(function (a,b) { return (b.prototypeDate || "").localeCompare(a.prototypeDate || "") || (b.updatedAt || "").localeCompare(a.updatedAt || ""); });
+      if (!versions.length) { message("No prototype versions uploaded yet. Add the first version with its specification."); return; }
+      versions.forEach(function (r, i) {
+        var card = el("div", "panel");card.style.cssText="margin:16px 0;padding:24px;";
+        var head = el("div");head.style.cssText="display:flex;align-items:center;gap:12px;flex-wrap:wrap;";
+        head.appendChild(el("h3", null, r.prototypeVersion + " · " + (r.prototypeDate || "Date not recorded")));
+        if (i === 0) head.appendChild(el("span", "ztag", "Latest concept · not live"));
+        card.appendChild(head);
+        card.appendChild(el("p", "zlead", r.summary || r.title));
+        var files = el("div");files.style.cssText="display:flex;gap:10px;flex-wrap:wrap;margin:18px 0;";
+        if (r.source?.assetId) {
+          var source = "/api/kb/sources/" + encodeURIComponent(r.source.assetId);
+          if (r.source.mime === "text/html") {
+            var preview = el("a", "btn ghost", "Open prototype ↗");preview.href=source+"?preview=1";preview.target="_blank";preview.rel="noopener noreferrer";files.appendChild(preview);
+          }
+          var download = el("a", "btn ghost", "Download " + (r.source.name || "prototype"));download.href=source;files.appendChild(download);
+        }
+        var spec = el("a", "btn ghost", "Read specification ↗");spec.href="/knowledge.html#doc/"+encodeURIComponent(r.id);files.appendChild(spec);
+        var specDownload = el("button", "btn ghost", "Download specification.md");
+        specDownload.onclick=function(){var blob=new Blob([r.body||""],{type:"text/markdown;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=f.name+"-"+r.prototypeVersion+"-spec.md";a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},1000);};
+        files.appendChild(specDownload);card.appendChild(files);
+        var status = r.drive?.status === "ok" ? "Backed up to ALIE Drive" : "Drive backup needs attention";
+        card.appendChild(el("p", "zmuted", status + " · " + (r.status || "draft") + " · " + (r.owner || "Owner not recorded")));
+        if (r.drive?.status === "ok" && r.drive.url) {var drive=el("a", "zlink", "Open Drive copy ↗");drive.href=r.drive.url;drive.target="_blank";drive.rel="noopener noreferrer";card.appendChild(drive);}
+        rows.appendChild(card);
+      });
+    }
+    async function load() {var response=await fetch("/api/kb/records");if(!response.ok)throw Error("Could not load prototype versions.");return response.json();}
+    load().then(show).catch(function(e){message(e.message,true);});
+    add.onclick=function(){
+      var dialog=document.createElement("dialog");dialog.className="modal";dialog.style.cssText="width:560px;max-width:90vw;";
+      dialog.innerHTML='<h2>Upload a prototype version</h2><p class="zmuted">Keep the original file and its specification together. Older versions stay available.</p><label>Version<input id="proto-version" placeholder="V2" required></label><label>Date<input id="proto-date" type="date" required></label><label>Short description<input id="proto-summary" placeholder="Employer conversations and secure exchange"></label><label>Prototype HTML or image<input id="proto-file" type="file" accept=".html,.htm,.jpg,.jpeg,.png" required></label><label>Specification Markdown or TXT<input id="proto-spec" type="file" accept=".md,.txt" required></label><p id="proto-error" class="zmuted" role="status"></p><div class="acts"><button id="proto-cancel" type="button" class="btn ghost">Cancel</button><button id="proto-save" type="button" class="btn">Save version</button></div>';
+      document.body.appendChild(dialog);dialog.querySelector("#proto-date").value=new Date().toISOString().slice(0,10);
+      dialog.querySelector("#proto-cancel").onclick=function(){dialog.close();};dialog.onclose=function(){dialog.remove();};
+      dialog.querySelector("#proto-save").onclick=async function(){
+        var version=dialog.querySelector("#proto-version").value.trim(),day=dialog.querySelector("#proto-date").value,proto=dialog.querySelector("#proto-file").files[0],spec=dialog.querySelector("#proto-spec").files[0],error=dialog.querySelector("#proto-error"),button=dialog.querySelector("#proto-save");
+        if(!/^[A-Za-z0-9][A-Za-z0-9._-]{0,29}$/.test(version)||!day||!proto||!spec){error.textContent="Enter a version and date, then choose both files.";return;}
+        if(proto.size>8388608||spec.size>8388608){error.textContent="Each file must be 8 MB or smaller.";return;}
+        button.disabled=true;error.textContent="Saving files…";
+        try {
+          var existing=await load();if(existing.some(function(r){return r.kind==="document"&&r.featureId===f.id&&r.prototypeVersion&&r.prototypeVersion.toLowerCase()===version.toLowerCase();}))throw Error("That version already exists. Choose a new version label.");
+          var uploaded=await fetch("/api/kb/sources",{method:"POST",headers:{"X-Filename":encodeURIComponent(proto.name),"Content-Type":proto.type||"application/octet-stream"},body:proto});
+          var source=await uploaded.json();if(!uploaded.ok)throw Error(source.error||"Prototype upload failed.");
+          var payload={kind:"document",docType:"feature",title:f.name+" prototype "+version,summary:dialog.querySelector("#proto-summary").value.trim(),body:await spec.text(),product:"ALIE",owner:f.owner||"",status:"draft",featureId:f.id,prototypeVersion:version,prototypeDate:day,source:{assetId:source.id,name:proto.name,mime:/\.html?$/i.test(proto.name)?"text/html":proto.type},relatedIds:[]};
+          var savedResponse=await fetch("/api/kb/records",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});var saved=await savedResponse.json();if(!savedResponse.ok)throw Error(saved.error||"Version could not be saved.");
+          var backupResponse=await fetch("/api/kb/records/"+encodeURIComponent(saved.id)+"/backup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({version:saved.version})});
+          if(backupResponse.ok)saved=await backupResponse.json();
+          dialog.close();show(await load());toast(saved.drive?.status==="ok"?"Version saved and backed up to Drive.":"Version saved. Drive backup needs attention.",saved.drive?.status!=="ok");
+        } catch(e) {error.textContent=e.message;button.disabled=false;}
+      };dialog.showModal();
+    };
+  }
+
   /* --- search --- */
 
   function renderSearch(host) {
@@ -7074,7 +7159,7 @@
     closePreview();
     var f = feature(id);
     if (f && f.project !== S.current) S.current = f.project;
-    ui.feature = id; ui.query = "";
+    ui.feature = id; ui.featureTab = "overview"; ui.query = "";
     document.getElementById("find").value = "";
     render();
     var n = document.querySelector('input[aria-label="Feature name"]');
@@ -7236,7 +7321,7 @@
 
   function writeHash() {
     var h;
-    if (ui.feature) h = "#/feature/" + ui.feature;
+    if (ui.feature) h = "#/feature/" + ui.feature + (ui.featureTab === "prototypes" ? "/prototypes" : "");
     else if (ui.view === "icp" && ui.icpOpen) h = "#/icp/" + ui.icpOpen;
     else if (ui.view === "space" && ui.space) h = "#/space/" + encodeURIComponent(ui.space) + (ui.spaceSel ? "/" + ui.spaceSel : "");
     else if (ui.view === "pilots") {
@@ -7257,7 +7342,7 @@
     var m = (location.hash || "").replace(/^#\/?/, "").split(/[?&]/)[0].split("/");
     if (!m[0]) return;
     ui.feature = null;
-    if (m[0] === "feature" && m[1] && feature(m[1])) { ui.feature = m[1]; S.current = feature(m[1]).project; return; }
+    if (m[0] === "feature" && m[1] && feature(m[1])) { ui.feature = m[1]; ui.featureTab = m[2] === "prototypes" ? "prototypes" : "overview"; S.current = feature(m[1]).project; return; }
     if (m[0] === "icp" && m[1] && S.icps.some(function (x) { return x.id === m[1]; })) { ui.view = "icp"; ui.icpOpen = m[1]; return; }
     if (m[0] === "space" && m[1]) { var sp = decodeURIComponent(m[1]); if (S.spaces.indexOf(sp) !== -1) { ui.view = "space"; ui.space = sp; if (m[2] && feature(m[2])) ui.spaceSel = m[2]; } return; }
     if (m[0] === "pilots") {

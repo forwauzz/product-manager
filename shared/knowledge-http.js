@@ -13,19 +13,24 @@ export async function knowledgeRequest(request,store,productStore,authed) {
     if(path==='/api/kb/catalog'&&authed&&request.method==='GET')return json(200,catalog((await productStore.load()).state));
     if(path==='/api/kb/sources'&&authed&&request.method==='POST') {
       const name=decodeURIComponent(request.headers.get('X-Filename')||'source').slice(0,180);
-      const ext=name.toLowerCase().match(/\.(md|txt|docx|png|jpe?g)$/)?.[1];
-      if(!ext)return json(400,{error:'Use Markdown, TXT, DOCX, PNG or JPEG.'});
+      const ext=name.toLowerCase().match(/\.(md|txt|docx|png|jpe?g|html?)$/)?.[1];
+      if(!ext)return json(400,{error:'Use Markdown, TXT, DOCX, PNG, JPEG or a standalone HTML prototype.'});
       if(Number(request.headers.get('Content-Length'))>8388608)return json(413,{error:'Source exceeds 8 MB.'});
       const bytes=new Uint8Array(await request.arrayBuffer());if(!bytes.length||bytes.length>8388608)return json(413,{error:'Source must be between 1 byte and 8 MB.'});
-      const mime=ext==='docx'?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':ext==='png'?'image/png':ext==='jpg'||ext==='jpeg'?'image/jpeg':'text/plain';
+      const mime=ext==='docx'?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':ext==='png'?'image/png':ext==='jpg'||ext==='jpeg'?'image/jpeg':ext==='html'||ext==='htm'?'text/html':'text/plain';
       if(ext==='docx'&&!(bytes[0]===80&&bytes[1]===75))return json(400,{error:'Invalid DOCX file.'});
       if(ext==='png'||ext==='jpg'||ext==='jpeg')validateAsset(bytes,mime);
+      if(ext==='html'||ext==='htm'){
+        const start=new TextDecoder().decode(bytes.slice(0,2048)).trimStart().toLowerCase();
+        if(!start.startsWith('<!doctype html')&&!start.startsWith('<html'))return json(400,{error:'Use a standalone HTML document.'});
+      }
       const id='src_'+crypto.randomUUID();await store.putSource(id,bytes,{mime,name});return json(201,{id,url:'/api/kb/sources/'+id});
     }
     if(path.startsWith('/api/kb/sources/')&&request.method==='GET'&&authed) {
       const id=path.split('/')[4],owned=(await store.list()).some(r=>r.kind==='document'&&(r.source?.assetId===id||r.history?.some(h=>h.source?.assetId===id)));
       if(!owned)return json(404,{error:'Source not found.'});
       const source=await store.getSource(id);if(!source)return json(404,{error:'Source not found.'});
+      if(url.searchParams.get('preview')==='1'&&source.mime==='text/html')return new Response(source.bytes,{headers:{'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'",'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}});
       return new Response(source.bytes,{headers:{'Content-Type':'application/octet-stream','Content-Disposition':`attachment; filename="${String(source.name||'source').replace(/[^a-zA-Z0-9._-]/g,'_')}"`,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
     }
     if(path==='/api/kb/assets'&&authed&&request.method==='POST') {

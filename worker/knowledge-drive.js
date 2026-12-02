@@ -12,6 +12,7 @@ async function folder(token,request){
   const made=await drive(token,'https://www.googleapis.com/drive/v3/files?supportsAllDrives=true&fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:FOLDER,mimeType:'application/vnd.google-apps.folder',parents:[ROOT]})},request);return made.id;
 }
 async function upload(token,parent,name,bytes,mime,id,request){
+  if(bytes instanceof ReadableStream)bytes=new Uint8Array(await new Response(bytes).arrayBuffer());
   if(id){const updated=await drive(token,'https://www.googleapis.com/upload/drive/v3/files/'+encodeURIComponent(id)+'?uploadType=media&supportsAllDrives=true&fields=id',{method:'PATCH',headers:{'Content-Type':mime},body:bytes},request);return updated.id;}
   const boundary='alie'+crypto.randomUUID().replace(/-/g,'');
   const metadata=JSON.stringify({name,mimeType:mime,parents:[parent]});
@@ -38,7 +39,7 @@ export async function backupDocumentWithToken(env,id,version,token,request=fetch
       imageIds[assetId]=await upload(token,parent,id+'-'+assetId,image.bytes,image.mime,imageIds[assetId],request);
     }
     const portableBody=r.body.replace(/\/api\/kb\/assets\/([a-zA-Z0-9_-]+)/g,(_,assetId)=>imageIds[assetId]?`./${id}-${assetId}`:`[missing image ${assetId}]`);
-    const lines=[`---`,`id: ${id}`,`type: ${r.docType}`,`title: ${JSON.stringify(r.title)}`,`product: ${JSON.stringify(r.product)}`,`owner: ${JSON.stringify(r.owner)}`,`status: ${r.status}`,`revision: ${r.revision}`,`updated_at: ${r.updatedAt}`,`original_source: ${JSON.stringify(sourceId||r.source?.name||'')}`,`---`,``,`# ${r.title}`,``,r.summary?`> ${r.summary}\n`:'' ,portableBody];
+    const lines=[`---`,`id: ${id}`,`type: ${r.docType}`,`title: ${JSON.stringify(r.title)}`,`product: ${JSON.stringify(r.product)}`,`owner: ${JSON.stringify(r.owner)}`,`status: ${r.status}`,`feature_id: ${JSON.stringify(r.featureId||'')}`,`prototype_version: ${JSON.stringify(r.prototypeVersion||'')}`,`prototype_date: ${JSON.stringify(r.prototypeDate||'')}`,`revision: ${r.revision}`,`updated_at: ${r.updatedAt}`,`original_source: ${JSON.stringify(sourceId||r.source?.name||'')}`,`---`,``,`# ${r.title}`,``,r.summary?`> ${r.summary}\n`:'' ,portableBody];
     const markdown=lines.join('\n');
     const fileId=await upload(token,parent,id+'.md',markdown,'text/markdown',previous.fileId,request);
     r.drive={status:'ok',fileId,sourceId,sourceAssetId:r.source?.assetId||null,imageIds,at:new Date().toISOString(),url:'https://drive.google.com/file/d/'+fileId+'/view'};
