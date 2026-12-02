@@ -1,14 +1,18 @@
 /* Local-only ALIE Portal concept. No network requests or real delivery. */
 const STORAGE_KEY = 'alie-portal-concept-v1';
+const dateString = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const today = () => dateString(new Date());
+const daysFrom = (date, days) => { const d=new Date(`${date}T12:00:00`); d.setDate(d.getDate()+days); return dateString(d); };
+const linkStatus = c => !c?.dropoffExpiresAt ? 'Not assigned' : c.dropoffExpiresAt < today() ? 'Expired' : c.dropoffActive ? 'Active' : 'Paused';
 const seed = () => ({
   cases: [
     { id: '2048', title: 'Workplace evaluation', files: ['Evaluation request.pdf', 'Job description.pdf', 'Draft opinion.pdf'] },
     { id: '1932', title: 'Return-to-work review', files: ['Clinical summary.pdf', 'Work duties.pdf'] }
   ],
   contacts: [
-    { id: 'c1', name: 'Équipe RH · Atelier Nord', email: 'hr@example.invalid', phone: '', address: '', kind: 'employer', dropoffActive: true },
+    { id: 'c1', name: 'Équipe RH · Atelier Nord', email: 'hr@example.invalid', phone: '', address: '', kind: 'employer', responsibleName: 'RH coordinator', responsibleEmail: 'hr@example.invalid', responsiblePhone: '', dropoffActive: true, dropoffExpiresAt: daysFrom(today(),30) },
     { id: 'c2', name: 'Clinique des Rives', email: 'contact@example.invalid', phone: '', address: '' },
-    { id: 'c3', name: 'Service RH · Centre Sud', email: 'team@example.invalid', phone: '', address: '', kind: 'employer', dropoffActive: true }
+    { id: 'c3', name: 'Service RH · Centre Sud', email: 'team@example.invalid', phone: '', address: '', kind: 'employer', responsibleName: 'HR contact', responsibleEmail: 'team@example.invalid', responsiblePhone: '', dropoffActive: true, dropoffExpiresAt: daysFrom(today(),30) }
   ],
   templates: [
     { id: 'p1', name: 'Clarification of duties', subject: 'A question about current duties', body: 'Hello,\n\nCould you clarify the employee’s current duties?\n\nThank you,\nDre Grégoire' },
@@ -52,15 +56,17 @@ const seed = () => ({
 let db;
 try { db = JSON.parse(localStorage.getItem(STORAGE_KEY)) || seed(); } catch { db = seed(); }
 if (!db?.threads || !db?.cases || !db?.contacts || !db?.templates) db = seed();
-for (const c of db.contacts) if(!c.kind && ['c1','c3'].includes(c.id)) { c.kind='employer'; c.dropoffActive=true; }
+for (const c of db.contacts) if(['c1','c3'].includes(c.id)) { if(!c.kind)c.kind='employer'; if(c.kind==='employer'&&!c.dropoffExpiresAt&&c.dropoffActive) c.dropoffExpiresAt=daysFrom(today(),30); if(!c.responsibleEmail)c.responsibleEmail=c.email; if(!c.responsibleName)c.responsibleName='HR contact'; }
 const freshCompose = () => ({ audience: 'external', to: '', toName: '', organization: '', mobile: '', attention: '', caseId: '', subject: '', body: '', files: [], requestOn: false, requestWhat: '', requestType: 'Documents', requestFormats: 'PDF, TIFF or JPEG', requestMax: 5, requestDue: '', patientInitials: '', mode: 'new', threadId: '' });
 let ui = {
   screen: 'mail', folder: 'inbox', selected: '', category: 'all', selectedRows: [], search: '', sidePane: '', focusExpanded: false, replyOpen: false, messageOpen: {},
   focusFiles: ['Evaluation request.pdf'], focusFile: 'Evaluation request.pdf', focusPage: 1, focusPicking: false,
   askQuestion: '', askAnswer: '', replyDrafts: {}, modal: '', modalSelected: [], toast: '',
   compose: freshCompose(), reviewSecurity: { channel: 'Separate email code', expiry: 14, views: 5 }, pendingAction: '',
-  reviewFrom: 'compose', selectedContact: 'c1', selectedTemplate: 'p1', importRows: [], dropoffContact: '', dropoffDraft: { sender: '', email: '', question: '', files: [] }
+  reviewFrom: 'compose', selectedContact: 'c1', selectedTemplate: 'p1', importRows: [], dropoffContact: '', dropoffDraft: { sender: '', email: '', question: '', files: [] }, dropoffSubmitted: '',
+  replyExtras: {}, sideWidth: 50, fullScreen: false, fileTarget: 'compose'
 };
+const replyExtras = id => ui.replyExtras[id] ||= {files:[],requestOn:false,requestWhat:''};
 const dropoffId = () => decodeURIComponent(location.hash.match(/^#dropoff=([^&]+)/)?.[1] || '');
 if (dropoffId()) { ui.screen = 'dropoff'; ui.dropoffContact = dropoffId(); }
 
@@ -102,7 +108,7 @@ function shell(content) {
     ['Documents', '▤', 'other'], ['Ask ALIE', '⌕', 'askNav'], ['Workflows', '☷', 'other'],
     ['Library', '▧', 'other'], ['Contacts', '♧', 'contacts'], ['Portal', '✧', 'mail']
   ];
-  return `<div class="shell"><aside class="sidebar"><div class="brand"><span class="monogram">A</span>ALIE<span class="collapse">«</span></div>
+  return `<div class="shell ${ui.fullScreen&&ui.screen==='mail'&&getThread()?'thread-fullscreen':''}"><aside class="sidebar"><div class="brand"><span class="monogram">A</span>ALIE<span class="collapse">«</span></div>
     <div class="workspace"><span class="status-dot"></span>Gestion Optimed<small>Medical workspace · concept</small></div><div class="nav-label">MAIN</div>
     ${nav.map(([name, icon, action]) => `<button class="nav-item ${(ui.screen === action || (action === 'mail' && ['compose','review','templates'].includes(ui.screen))) ? 'active' : ''}" data-action="nav" data-screen="${action}" title="${name}" aria-label="${name}"><span class="icon">${icon}</span><span>${name}</span>${name === 'Portal' ? '<span class="count">2</span>' : ''}</button>`).join('')}
     <div class="nav-spacer"></div><button class="nav-item" data-action="templates" title="Reply templates" aria-label="Reply templates"><span class="icon">▤</span><span>Reply templates</span></button>
@@ -136,21 +142,23 @@ function mail() {
 function conversation(t) {
   const c = getCase(t.caseId);
   const pane = ui.sidePane==='focus' ? focusPane(t,c) : ui.sidePane==='ask' ? askPane(t,c) : '';
-  return `<section class="reading"><div class="thread-toolbar"><button class="icon-btn" data-action="backList" aria-label="Back to ${ui.folder}" title="Back to ${ui.folder}">←</button><span class="toolbar-separator"></span><button class="icon-btn" data-action="star" data-id="${attr(t.id)}" aria-label="${t.starred?'Unstar':'Star'} conversation" title="${t.starred?'Unstar':'Star'} conversation">${t.starred?'★':'☆'}</button><span class="spacer"></span>
+  return `<section class="reading"><div class="thread-toolbar"><button class="icon-btn" data-action="backList" aria-label="Back to ${ui.folder}" title="Back to ${ui.folder}">←</button><span class="toolbar-separator"></span><button class="icon-btn" data-action="star" data-id="${attr(t.id)}" aria-label="${t.starred?'Unstar':'Star'} conversation" title="${t.starred?'Unstar':'Star'} conversation">${t.starred?'★':'☆'}</button><span class="spacer"></span><button class="button compact" data-action="fullScreen" aria-label="${ui.fullScreen?'Exit full screen':'Full screen'} conversation">${ui.fullScreen?'↙ Exit full screen':'⤢ Full screen'}</button>
     <button class="button compact ${ui.sidePane==='focus'?'gold':''}" data-action="focus">▣ &nbsp; Focus</button><button class="button compact ${ui.sidePane==='ask'?'gold':''}" data-action="ask">⌕ &nbsp; Ask ALIE</button></div>
     <div class="thread-title"><h1>${esc(t.subject)}</h1><span class="thread-tag">External</span><span class="thread-tag subtle">${ui.folder==='inbox'?'Inbox':'Sent'}</span><span class="spacer"></span><span class="thread-count">${t.messages.length} messages</span></div>
     <div class="case-bar">${c ? `Linked to <b>Case #${esc(c.id)} · ${esc(c.title)}</b><button class="button text compact" data-action="changeCase">Change</button>` : `<b>Needs filing</b><button class="button gold compact" data-action="changeCase">Add to case</button>`}<span class="spacer"></span>${t.sourceContactId ? `Via ${esc(db.contacts.find(x=>x.id===t.sourceContactId)?.name || 'employer link')} · ` : ''}${esc(t.status)}</div>
-    <div class="reading-inner"><div class="messages thread-messages">
+    <div class="reading-inner" style="--side-width:${ui.sideWidth}%"><div class="messages thread-messages">
     ${t.messages.map((m,i)=>{const key=`${t.id}:${i}`;const open=ui.messageOpen[key]??(i===0||i===t.messages.length-1);const own=m.from==='Dre Grégoire';return `<article class="thread-message ${open?'':'collapsed'}"><div class="thread-message-header"><span class="circle ${own?'out':''}">${esc(m.from[0])}</span>
       <button class="thread-message-toggle" data-action="toggleMessage" data-index="${i}" aria-label="${open?'Collapse':'Expand'} message from ${attr(m.from)}"><strong>${esc(m.from)}</strong><small>${own?`to ${esc(t.participant)}`:'to Dre Grégoire'}</small>${open?'':`<span class="message-preview">${esc(m.body.replace(/\s+/g,' ').slice(0,140))}</span>`}</button>
       <time>${esc(m.date)}</time><button class="thread-message-star" data-action="messageStar" data-index="${i}" aria-label="${m.starred?'Unstar':'Star'} message">${m.starred?'★':'☆'}</button></div>
       ${open?`<div class="thread-message-body"><p>${br(m.body)}</p>${(m.files||[]).map(f=>`<span class="attachment">▧ ${esc(f)} <button data-action="openFile" data-file="${attr(f)}">Open</button></span>`).join('')}${m.request?`<div class="notice" style="margin-top:10px">Files requested: ${esc(m.request.what)} · ${esc(m.request.formats)} · up to ${esc(m.request.max)}</div>`:''}</div>`:''}</article>`}).join('')}
     ${t.audit ? `<div class="thread-audit">Delivery history: ${t.audit.map(esc).join(' · ')}</div>` : ''}
     ${ui.folder==='sent' ? `<div class="sent-actions"><button class="button compact" data-action="sentAction" data-value="Resend">Resend</button><button class="button compact" data-action="sentAction" data-value="Extend">Extend</button><button class="button compact" data-action="sentAction" data-value="Revoke">Revoke</button></div>` : ''}
-    ${ui.replyOpen ? `<div class="reply-card"><div class="reply-to">Reply to ${esc(t.participant)}</div><div class="editor" contenteditable="true" data-reply="${attr(t.id)}" data-placeholder="Write a reply…">${br(ui.replyDrafts[t.id] || '')}</div>
-      <div class="reply-actions"><button class="button compact" data-action="templatePicker" data-target="reply">▤ Template</button><button class="button compact" data-action="replyAttach">▧ Attach</button><button class="button compact" data-action="replyRequest">＋ Request files</button><span class="spacer"></span><button class="button text compact" data-action="replyClose">Close</button><button class="button primary" data-action="replyReview">Review reply →</button></div></div>`
-      : `<div class="thread-bottom-actions"><button class="button" data-action="replyOpen">↩ &nbsp; Reply</button><button class="button" data-action="replyRequest">＋ &nbsp; Request files</button></div>`}
-    </div>${pane}</div></section>`;
+    ${ui.replyOpen ? `<div class="reply-card"><div class="reply-to">Reply to ${esc(t.participant)} <small>· ${esc(t.address)}</small></div><div class="editor" contenteditable="true" data-reply="${attr(t.id)}" data-placeholder="Write a reply…">${br(ui.replyDrafts[t.id] || '')}</div>
+      ${replyExtras(t.id).files.length?`<div class="reply-attachments">${replyExtras(t.id).files.map((f,i)=>`<span class="attachment">▧ ${esc(f)} <button data-action="replyRemoveFile" data-index="${i}">Remove ×</button></span>`).join('')}</div>`:''}
+      ${replyExtras(t.id).requestOn?`<div class="reply-request"><label>Request files or information</label><textarea data-reply-request="${attr(t.id)}" placeholder="What do you need from them?">${esc(replyExtras(t.id).requestWhat)}</textarea></div>`:''}
+      <div class="reply-actions"><button class="button compact" data-action="templatePicker" data-target="reply">▤ Template</button><button class="button compact" data-action="replyAttach">▧ From case</button><button class="button compact" data-action="replyLocalFile">⇧ Upload</button><button class="button compact ${replyExtras(t.id).requestOn?'gold':''}" data-action="replyRequest">＋ Request files or information</button><span class="spacer"></span><button class="button text compact" data-action="replyClose">Close</button><button class="button primary" data-action="replyReview">Review &amp; send →</button></div></div>`
+      : `<div class="thread-bottom-actions"><button class="button" data-action="replyOpen">↩ &nbsp; Reply</button><button class="button" data-action="replyRequest">＋ &nbsp; Request files or information</button></div>`}
+    </div>${pane?`<div class="pane-resizer" role="separator" tabindex="0" aria-label="Resize side panel" aria-orientation="vertical" title="Drag to resize or use arrow keys"><span></span></div>${pane}`:''}</div></section>`;
 }
 
 function askPane(t,c) {
@@ -203,17 +211,25 @@ function review() {
 
 function contacts() {
   const c = db.contacts.find(x=>x.id===ui.selectedContact) || db.contacts[0];
-  return `<div class="library-page"><div class="library-wrap"><div class="page-heading"><div><h1>Contacts</h1><small>Shared address book across ALIE workflows</small></div><div><button class="button" data-action="csv">⇧ Import CSV</button> <button class="button primary" data-action="newContact">＋ Add contact</button></div></div><div class="library-grid"><div class="list-panel">${db.contacts.map(x=>`<button class="row ${c?.id===x.id?'selected':''}" data-action="selectContact" data-id="${attr(x.id)}"><b>${esc(x.name||x.email||x.phone||'Unnamed contact')}</b><small>${x.kind==='employer'?'Employer · ':''}${esc(x.email||x.phone||'No delivery channel saved')}</small></button>`).join('')}</div><div class="detail-panel">${c ? `<h2>Contact details</h2><label>Name · optional</label><input data-contact="name" value="${attr(c.name)}"><label>Email · optional</label><input data-contact="email" value="${attr(c.email)}"><label>Phone · optional</label><input data-contact="phone" value="${attr(c.phone)}"><label>Address · optional</label><input data-contact="address" value="${attr(c.address)}"><label>Contact type</label><select data-contact="kind"><option value="person" ${c.kind!=='employer'?'selected':''}>Person or other</option><option value="employer" ${c.kind==='employer'?'selected':''}>Employer organization</option></select><button class="button primary" data-action="saveContact">Save contact</button><p class="muted small">A usable delivery address is needed when sending, though contact fields are optional.</p>${c.kind==='employer'?`<div class="dropoff-card"><div class="dropoff-head"><div><b>Employer drop-off link</b><small>One reusable link for ${esc(c.name||'this employer')}</small></div><span class="${c.dropoffActive?'dropoff-on':'dropoff-off'}">${c.dropoffActive?'Active':'Paused'}</span></div><p>They can send a question, files, or both. New submissions arrive in the workspace inbox for filing.</p><div class="dropoff-actions"><button class="button gold compact" data-action="previewDropoff" data-id="${attr(c.id)}">Preview sender view</button><button class="button compact" data-action="copyDropoff" data-id="${attr(c.id)}">Copy local demo link</button><button class="button text compact" data-action="toggleDropoff" data-id="${attr(c.id)}">${c.dropoffActive?'Pause link':'Resume link'}</button></div><small>Prototype link works only on this local server. It does not grant real access or send data.</small></div>`:''}` : 'No contacts yet.'}</div></div>
+  const status=c?.kind==='employer'?linkStatus(c):'';
+  return `<div class="library-page"><div class="library-wrap"><div class="page-heading"><div><h1>Contacts</h1><small>People and employers across ALIE</small></div><div><button class="button" data-action="csv">⇧ Import CSV</button> <button class="button primary" data-action="newContact">＋ Add contact</button></div></div>
+    <div class="library-grid"><div class="list-panel">${db.contacts.map(x=>`<button class="row ${c?.id===x.id?'selected':''}" data-action="selectContact" data-id="${attr(x.id)}"><b>${esc(x.name||x.email||x.phone||'Unnamed contact')}</b><small>${x.kind==='employer'?'Employer · ':''}${esc(x.email||x.phone||'No delivery channel saved')}</small></button>`).join('')}</div>
+    <div class="detail-panel">${c?`<h2>${c.kind==='employer'?'Employer details':'Contact details'}</h2><label>${c.kind==='employer'?'Employer name · required for link':'Name · optional'}</label><input data-contact="name" value="${attr(c.name)}"><label>Email · optional</label><input data-contact="email" value="${attr(c.email)}"><label>Phone · optional</label><input data-contact="phone" value="${attr(c.phone)}"><label>Address · optional</label><input data-contact="address" value="${attr(c.address)}"><label>Contact type</label><select data-contact="kind"><option value="person" ${c.kind!=='employer'?'selected':''}>Person or other</option><option value="employer" ${c.kind==='employer'?'selected':''}>Employer organization</option></select>
+    ${c.kind==='employer'?`<div class="responsible-contact"><h3>Responsible contact</h3><div class="responsible-grid"><label>Name<input data-contact="responsibleName" value="${attr(c.responsibleName||'')}" placeholder="Name"></label><label>Email<input data-contact="responsibleEmail" type="email" value="${attr(c.responsibleEmail||'')}" placeholder="name@employer.com"></label><label>Phone · optional<input data-contact="responsiblePhone" value="${attr(c.responsiblePhone||'')}" placeholder="Phone"></label></div></div>`:''}
+    <button class="button primary" data-action="saveContact">Save contact</button><p class="muted small">A recipient email is needed to send a secure message.</p>
+    ${c.kind==='employer'?`<div class="dropoff-card"><div class="dropoff-head"><div><b>Employer communication link</b><small>Assigned to ${esc(c.name||'this employer')} · No employer login</small></div><span class="${status==='Active'?'dropoff-on':'dropoff-off'}">${status}</span></div><p>Questions and files from this link arrive in Gabrielle's inbox. Each sender gives their name and email.</p><label>Link expires</label><input type="date" data-contact="dropoffExpiresAt" value="${attr(c.dropoffExpiresAt||'')}" min="${today()}"><div class="dropoff-actions">${status==='Not assigned'?`<button class="button gold compact" data-action="assignDropoff" data-id="${attr(c.id)}">Assign link · 30 days</button>`:`<button class="button gold compact" data-action="extendDropoff" data-id="${attr(c.id)}">Extend 30 days</button><button class="button compact" data-action="previewDropoff" data-id="${attr(c.id)}">Preview sender view</button><button class="button compact" data-action="copyDropoff" data-id="${attr(c.id)}">Copy local demo link</button>${status!=='Expired'?`<button class="button text compact" data-action="toggleDropoff" data-id="${attr(c.id)}">${c.dropoffActive?'Pause link':'Resume link'}</button>`:''}`}</div><small>Prototype only. Expiry and pause work locally; this link does not grant real access or deliver data.</small></div>`:''}`:'No contacts yet.'}</div></div>
     ${ui.importRows.length ? `<div class="import-panel"><h2>Import preview</h2><p class="small muted">Nothing is saved until you select Import contacts.</p><table><tr><th>Name</th><th>Email</th><th>Phone</th><th>Address</th></tr>${ui.importRows.slice(0,8).map(r=>`<tr><td>${esc(r.name)}</td><td>${esc(r.email)}</td><td>${esc(r.phone)}</td><td>${esc(r.address)}</td></tr>`).join('')}</table><p>${ui.importRows.length} row(s) ready for review.</p><button class="button primary" data-action="importSave">Import contacts</button> <button class="button" data-action="importCancel">Cancel</button></div>`:''}</div></div>`;
 }
 
 function dropoff() {
   const c=db.contacts.find(x=>x.id===ui.dropoffContact && x.kind==='employer');
   if(!c) return `<div class="dropoff-page"><div class="dropoff-form"><h1>Link unavailable</h1><p>This local prototype has no employer for this link.</p><button class="button" data-action="backContacts">Back to Contacts</button></div></div>`;
-  if(!c.dropoffActive) return `<div class="dropoff-page"><div class="dropoff-form"><h1>Link paused</h1><p>${esc(c.name)} is not accepting submissions through this link.</p><button class="button" data-action="backContacts">Back to Contacts</button></div></div>`;
+  if(linkStatus(c)!=='Active') return `<div class="dropoff-page"><div class="dropoff-form"><h1>Link ${linkStatus(c).toLowerCase()}</h1><p>${esc(c.name)} is not accepting submissions through this link. Gabrielle can extend or resume it from Contacts.</p><button class="button" data-action="backContacts">Back to Contacts · demo</button></div></div>`;
   const d=ui.dropoffDraft;
   return `<div class="dropoff-page"><div class="dropoff-form"><div class="eyebrow">ALIE · LOCAL PROTOTYPE</div><h1>Send to Dre Grégoire</h1><p>For ${esc(c.name)}. Write a question, attach files, or both.</p><label>Your name</label><input data-dropoff="sender" value="${attr(d.sender)}" placeholder="Name"><label>Your email</label><input data-dropoff="email" type="email" value="${attr(d.email)}" placeholder="name@company.com"><label>Your question or message</label><textarea data-dropoff="question" placeholder="What would you like to ask?">${esc(d.question)}</textarea><button class="button" data-action="dropoffFiles">▧ Add files</button>${d.files.length?`<div class="attached-row">${d.files.map(esc).join(' · ')}</div>`:''}<div class="dropoff-actions"><button class="button primary" data-action="submitDropoff">Simulate submission</button><button class="button text" data-action="backContacts">Back to Contacts</button></div><small>Local demonstration only. File names are saved, but file contents are not uploaded. No email or secure link is sent.</small></div></div>`;
 }
+
+function dropoffSuccess(){return `<div class="dropoff-page"><div class="dropoff-form"><div class="eyebrow">ALIE · LOCAL PROTOTYPE</div><h1>Submission received</h1><p>This is a local demonstration. The sender sees only this confirmation, not Gabrielle's internal conversation.</p></div></div>`;}
 
 function templates() {
   const p = db.templates.find(x=>x.id===ui.selectedTemplate) || db.templates[0];
@@ -229,6 +245,8 @@ function modal() {
   if (ui.modal === 'team') inner = `<h2>Choose a teammate</h2><p>This concept shows a fictional workspace member. Team access would be granted and audited in the live product.</p><div class="modal-list"><button data-action="pickTeam" data-email="colleague@example.invalid">Medical coordinator · colleague@example.invalid</button></div>${close}`;
   if (ui.modal === 'templates') inner = `<h2>Use a reply template</h2><p>It becomes editable text in the composer.</p><div class="modal-list">${db.templates.map(p=>`<button data-action="pickTemplate" data-id="${attr(p.id)}">${esc(p.name)} <span class="muted">· ${esc(p.subject)}</span></button>`).join('')}</div>${close}`;
   if (ui.modal === 'caseFiles') inner = `<h2>Attach from case</h2><p>Choose case files to share through a secure link.</p><div class="modal-list">${(getCase(ui.compose.caseId)?.files||[]).map(f=>`<button data-action="attachCaseFile" data-file="${attr(f)}">▧ ${esc(f)}</button>`).join('') || '<div class="notice">Choose a case first to see its files.</div>'}</div>${close}`;
+  if (ui.modal === 'replyFiles') inner = `<h2>Attach from case</h2><p>Select a file to include in this reply.</p><div class="modal-list">${(getCase(t?.caseId)?.files||[]).map(f=>`<button data-action="attachReplyFile" data-file="${attr(f)}">▧ ${esc(f)}</button>`).join('') || '<div class="notice">Link this conversation to a case first, or use Upload in the reply.</div>'}</div>${close}`;
+  if (ui.modal === 'replyReview' && t) { const x=replyExtras(t.id); inner=`<h2>Review secure reply</h2><p>One check before the local send simulation. Your reply stays in this conversation.</p><div class="review-line"><b>TO</b>${esc(t.participant)} · ${esc(t.address)}</div><div class="review-line"><b>MESSAGE</b>${br(ui.replyDrafts[t.id]||'(No message)')}</div>${x.files.length?`<div class="review-line"><b>FILES</b>${x.files.map(esc).join(' · ')}</div>`:''}${x.requestOn?`<div class="review-line"><b>REQUEST</b>${esc(x.requestWhat)}</div>`:''}<div class="reply-security"><label>Verification<select data-security="channel"><option ${ui.reviewSecurity.channel==='Separate email code'?'selected':''}>Separate email code</option><option ${ui.reviewSecurity.channel==='SMS code'?'selected':''}>SMS code</option></select></label><label>Expires in<select data-security="expiry">${[7,14,30].map(n=>`<option value="${n}" ${Number(ui.reviewSecurity.expiry)===n?'selected':''}>${n} days</option>`).join('')}</select></label><label>Maximum views<select data-security="views">${[1,5,10,25].map(n=>`<option value="${n}" ${Number(ui.reviewSecurity.views)===n?'selected':''}>${n}</option>`).join('')}</select></label></div><p>No email, code, or file is transmitted by this prototype.</p><div class="modal-actions"><button class="button" data-action="modalClose">Edit reply</button><button class="button primary" data-action="sendReply">Simulate send</button></div>`; }
   if (ui.modal === 'file') inner = `<h2>Case file preview</h2><p>${esc(ui.focusFile)} · fictional page preview</p><div class="fake-pdf" style="min-height:250px"><div class="eyebrow">LOCAL DEMO ONLY</div><h2>${esc(ui.focusFile.replace(/\.pdf$/i,''))}</h2><div class="rule"></div><p>This is a placeholder. Actual case content is not loaded into this prototype.</p></div>${close}`;
   if (ui.modal === 'reset') inner = `<h2>Reset the local demo?</h2><p>This clears only this browser's prototype contacts, templates, threads, and simulated sends. It does not affect ALIE.</p><div class="modal-actions"><button class="button" data-action="modalClose">Cancel</button><button class="button danger" data-action="resetConfirm">Reset demo</button></div>`;
   if (ui.modal === 'sentAction') inner = `<h2>${esc(ui.pendingAction)} secure exchange</h2><p>This is a local interaction demo. It will add a simulated entry to this thread's audit history and will not contact the recipient.</p><div class="modal-actions"><button class="button" data-action="modalClose">Cancel</button><button class="button primary" data-action="confirmSentAction">Simulate ${esc(ui.pendingAction.toLowerCase())}</button></div>`;
@@ -239,8 +257,8 @@ function modal() {
 function render() {
   const messageScroll=document.querySelector('.messages')?.scrollTop;
   const focusScroll=document.querySelector('.focus-body')?.scrollTop;
-  let content = ui.screen === 'mail' ? mail() : ui.screen === 'compose' ? compose() : ui.screen === 'review' ? review() : ui.screen === 'contacts' ? contacts() : ui.screen === 'templates' ? templates() : ui.screen === 'dropoff' ? dropoff() : mail();
-  document.getElementById('app').innerHTML = ui.screen==='dropoff' ? content : shell(content);
+  let content = ui.screen === 'mail' ? mail() : ui.screen === 'compose' ? compose() : ui.screen === 'review' ? review() : ui.screen === 'contacts' ? contacts() : ui.screen === 'templates' ? templates() : ui.screen === 'dropoff' ? dropoff() : ui.screen === 'dropoffSuccess' ? dropoffSuccess() : mail();
+  document.getElementById('app').innerHTML = ['dropoff','dropoffSuccess'].includes(ui.screen) ? content : shell(content);
   if(messageScroll!==undefined && document.querySelector('.messages'))document.querySelector('.messages').scrollTop=messageScroll;
   if(focusScroll!==undefined && document.querySelector('.focus-body'))document.querySelector('.focus-body').scrollTop=focusScroll;
 }
@@ -263,7 +281,8 @@ document.addEventListener('click', e => {
   if(action==='nav'){const s=btn.dataset.screen;if(s==='other')ui.modal='other';else if(s==='askNav'){ui.screen='mail';if(ui.selected)ui.sidePane='ask';else showToast('Open a conversation to use Ask ALIE.');}else{if(s==='mail'){ui.selected='';ui.sidePane='';}setScreen(s);}render();}
   else if(action==='folder'){ui.folder=btn.dataset.folder;ui.selected='';ui.sidePane='';ui.selectedRows=[];ui.category='all';ui.search='';render();}
   else if(action==='category'){ui.category=btn.dataset.value;ui.selected='';ui.selectedRows=[];render();}
-  else if(action==='backList'){ui.selected='';ui.sidePane='';ui.replyOpen=false;render();}
+  else if(action==='backList'){ui.selected='';ui.sidePane='';ui.replyOpen=false;ui.fullScreen=false;render();}
+  else if(action==='fullScreen'){ui.fullScreen=!ui.fullScreen;render();}
   else if(action==='refreshList'){showToast('Local demo is up to date.');}
   else if(action==='star'){const t=db.threads.find(x=>x.id===btn.dataset.id);t.starred=!t.starred;save();render();}
   else if(action==='thread'){ui.selected=btn.dataset.id;ui.sidePane='';ui.replyOpen=false;ui.messageOpen={};ui.focusPage=1;ui.focusFiles=[];ui.focusFile='';ui.askAnswer='';render();}
@@ -289,8 +308,11 @@ document.addEventListener('click', e => {
   else if(action==='messageStar'){const t=getThread();const m=t.messages[Number(btn.dataset.index)];m.starred=!m.starred;save();render();}
   else if(action==='replyOpen'){ui.replyOpen=true;render();const list=document.querySelector('.messages');if(list)list.scrollTop=list.scrollHeight;}
   else if(action==='replyClose'){ui.replyOpen=false;render();}
-  else if(action==='replyReview'){const t=getThread();newCompose('reply',t);}
-  else if(action==='replyAttach'||action==='replyRequest'){const t=getThread();newCompose('reply',t);if(action==='replyRequest'){ui.compose.requestOn=true;render();}else{ui.modal='caseFiles';render();}}
+  else if(action==='replyReview'){const t=getThread(),x=replyExtras(t.id);if(!ui.replyDrafts[t.id]?.trim()&&!x.files.length&&!x.requestOn){showToast('Write a reply, attach a file, or request information.');return;}if(x.requestOn&&!x.requestWhat.trim()){showToast('Describe what you need.');return;}ui.modal='replyReview';render();}
+  else if(action==='replyAttach'){ui.modal='replyFiles';render();}
+  else if(action==='replyRequest'){const t=getThread();ui.replyOpen=true;replyExtras(t.id).requestOn=!replyExtras(t.id).requestOn;render();}
+  else if(action==='replyLocalFile'){ui.fileTarget='reply';document.getElementById('local-file').click();}
+  else if(action==='replyRemoveFile'){replyExtras(getThread().id).files.splice(Number(btn.dataset.index),1);render();}
   else if(action==='templatePicker'){ui.modal='templates';ui.templateTarget=btn.dataset.target;render();}
   else if(action==='contactPicker'){ui.modal='contacts';render();}
   else if(action==='teamPicker'){ui.modal='team';render();}
@@ -299,7 +321,8 @@ document.addEventListener('click', e => {
   else if(action==='pickTemplate'){const p=db.templates.find(x=>x.id===btn.dataset.id);if(ui.templateTarget==='reply'&&ui.screen==='mail'){const t=getThread();ui.replyDrafts[t.id]=p.body;render();}else{ui.compose.body=p.body;if(!ui.compose.subject)ui.compose.subject=p.subject;ui.modal='';render();}ui.modal='';render();}
   else if(action==='caseFiles'){ui.modal='caseFiles';render();}
   else if(action==='attachCaseFile'){if(!ui.compose.files.includes(btn.dataset.file))ui.compose.files.push(btn.dataset.file);ui.modal='';render();}
-  else if(action==='localFile'){document.getElementById('local-file').click();}
+  else if(action==='attachReplyFile'){const x=replyExtras(getThread().id);if(!x.files.includes(btn.dataset.file))x.files.push(btn.dataset.file);ui.modal='';render();}
+  else if(action==='localFile'){ui.fileTarget='compose';document.getElementById('local-file').click();}
   else if(action==='removeFile'){ui.compose.files.splice(Number(btn.dataset.index),1);render();}
   else if(action==='requestToggle'){ui.compose.requestOn=!ui.compose.requestOn;render();}
   else if(action==='format'){document.execCommand(btn.dataset.format,false,null);}
@@ -307,17 +330,20 @@ document.addEventListener('click', e => {
   else if(action==='backCompose')setScreen('compose');
   else if(action==='cancelCompose')setScreen('mail');
   else if(action==='send'){const d=ui.compose;let t=d.threadId?db.threads.find(x=>x.id===d.threadId):null;const msg={from:'Dre Grégoire',date:'Just now · simulated',body:d.body,files:[...d.files]};if(d.requestOn)msg.request={what:d.requestWhat,formats:d.requestFormats,max:d.requestMax,due:d.requestDue};if(t){t.messages.push(msg);t.status='Simulated · not delivered';t.stamp='Just now';}else{const id=`t${db.nextId++}`;t={id,subject:d.subject,participant:d.audience==='private'?'Only me':d.toName||d.to,address:d.to,caseId:d.caseId,stamp:'Just now',folder:'sent',status:d.audience==='private'?'Private · local demo':'Simulated · not delivered',messages:[msg]};db.threads.unshift(t);}t.audit=d.audience==='private'?['Local private save only','No email, SMS or secure link sent']:['Local simulation only','No email, SMS or secure link sent'];save();ui.selected=t.id;ui.folder='sent';ui.compose=freshCompose();setScreen('mail','sent');showToast(d.audience==='private'?'Saved a private item in this local prototype.':'Added to Sent in this local prototype. Nothing was delivered.');}
+  else if(action==='sendReply'){const t=getThread(),x=replyExtras(t.id);const msg={from:'Dre Grégoire',date:'Just now · simulated',body:ui.replyDrafts[t.id]||'',files:[...x.files]};if(x.requestOn)msg.request={what:x.requestWhat,formats:'PDF or image',max:5,due:''};t.messages.push(msg);t.status='Simulated · not delivered';t.stamp='Just now';t.audit=[...(t.audit||[]),'Reply saved locally; nothing delivered'];save();ui.replyDrafts[t.id]='';delete ui.replyExtras[t.id];ui.replyOpen=false;ui.modal='';render();showToast('Reply added to this conversation locally. Nothing was delivered.');}
   else if(action==='modalClose'||action==='modalBackdrop'){ui.modal='';render();}
   else if(action==='templates')setScreen('templates');
   else if(action==='selectContact'){ui.selectedContact=btn.dataset.id;render();}
-  else if(action==='newContact'){const id=`c${db.nextId++}`;db.contacts.push({id,name:'',email:'',phone:'',address:'',kind:'person',dropoffActive:false});ui.selectedContact=id;save();render();}
+  else if(action==='newContact'){const id=`c${db.nextId++}`;db.contacts.push({id,name:'',email:'',phone:'',address:'',kind:'person',responsibleName:'',responsibleEmail:'',responsiblePhone:'',dropoffActive:false,dropoffExpiresAt:''});ui.selectedContact=id;save();render();}
   else if(action==='saveContact'){save();render();showToast('Contact saved in this browser.');}
+  else if(action==='assignDropoff'){const c=db.contacts.find(x=>x.id===btn.dataset.id);if(!c.name.trim()||!c.responsibleName?.trim()||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.responsibleEmail||'')){showToast('Add the employer name and responsible contact name and email first.');return;}c.dropoffExpiresAt=daysFrom(today(),30);c.dropoffActive=true;save();render();showToast('Local employer link assigned for 30 days. Nothing was sent.');}
+  else if(action==='extendDropoff'){const c=db.contacts.find(x=>x.id===btn.dataset.id);c.dropoffExpiresAt=daysFrom(c.dropoffExpiresAt>today()?c.dropoffExpiresAt:today(),30);c.dropoffActive=true;save();render();showToast(`Local link extended to ${c.dropoffExpiresAt}.`);}
   else if(action==='previewDropoff'){ui.dropoffContact=btn.dataset.id;ui.dropoffDraft={sender:'',email:'',question:'',files:[]};ui.screen='dropoff';location.hash=`dropoff=${encodeURIComponent(btn.dataset.id)}`;render();}
-  else if(action==='copyDropoff'){const c=db.contacts.find(x=>x.id===btn.dataset.id);if(!c?.dropoffActive){showToast('Resume this link before sharing it.');return;}const url=`${location.origin}${location.pathname}#dropoff=${encodeURIComponent(c.id)}`;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(()=>showToast('Local demo link copied.')).catch(()=>showToast('Copy unavailable in this browser.'));else showToast('Copy unavailable in this browser.');}
+  else if(action==='copyDropoff'){const c=db.contacts.find(x=>x.id===btn.dataset.id);if(linkStatus(c)!=='Active'){showToast('Extend or resume this link before copying it.');return;}const url=`${location.origin}${location.pathname}#dropoff=${encodeURIComponent(c.id)}`;if(navigator.clipboard?.writeText)navigator.clipboard.writeText(url).then(()=>showToast('Local demo link copied.')).catch(()=>showToast('Copy unavailable in this browser.'));else showToast('Copy unavailable in this browser.');}
   else if(action==='toggleDropoff'){const c=db.contacts.find(x=>x.id===btn.dataset.id);c.dropoffActive=!c.dropoffActive;save();render();showToast(c.dropoffActive?'Local demo link resumed.':'Local demo link paused.');}
   else if(action==='backContacts'){history.replaceState(null,'',location.pathname);ui.screen='contacts';ui.dropoffContact='';render();}
   else if(action==='dropoffFiles'){document.getElementById('dropoff-file').click();}
-  else if(action==='submitDropoff'){const d=ui.dropoffDraft,c=db.contacts.find(x=>x.id===ui.dropoffContact);if(!c?.dropoffActive){showToast('This link is paused.');return;}if(!d.sender.trim()||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())){showToast('Enter your name and a valid email.');return;}if(!d.question.trim()&&!d.files.length){showToast('Write a question or add a file.');return;}const id=`t${db.nextId++}`;db.threads.unshift({id,subject:d.question.trim().split('\n')[0].slice(0,72)||'New files from employer',participant:`${d.sender.trim()} · ${c.name}`,address:d.email.trim(),caseId:'',sourceContactId:c.id,stamp:'Just now',folder:'inbox',status:'Needs filing',unread:true,messages:[{from:d.sender.trim(),date:'Just now · simulated',body:d.question.trim(),files:[...d.files]}],audit:['Submitted through local employer link','Sender identity and files not verified']});save();history.replaceState(null,'',location.pathname);ui.dropoffContact='';ui.dropoffDraft={sender:'',email:'',question:'',files:[]};ui.screen='mail';ui.folder='inbox';ui.category='needs-case';ui.selected=id;render();showToast('Submission added to the local inbox. No data was sent.');}
+  else if(action==='submitDropoff'){const d=ui.dropoffDraft,c=db.contacts.find(x=>x.id===ui.dropoffContact);if(linkStatus(c)!=='Active'){showToast('This link is expired or paused.');return;}if(!d.sender.trim()||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(d.email.trim())){showToast('Enter your name and a valid email.');return;}if(!d.question.trim()&&!d.files.length){showToast('Write a question or add a file.');return;}const id=`t${db.nextId++}`;db.threads.unshift({id,subject:d.question.trim().split('\n')[0].slice(0,72)||'New files from employer',participant:`${d.sender.trim()} · ${c.name}`,address:d.email.trim(),caseId:'',sourceContactId:c.id,stamp:'Just now',folder:'inbox',status:'Needs filing',unread:true,messages:[{from:d.sender.trim(),date:'Just now · simulated',body:d.question.trim(),files:[...d.files]}],audit:['Submitted through local employer link','Sender identity and files not verified']});save();history.replaceState(null,'',location.pathname);ui.dropoffSubmitted=id;ui.dropoffContact='';ui.dropoffDraft={sender:'',email:'',question:'',files:[]};ui.screen='dropoffSuccess';render();}
   else if(action==='csv'){document.getElementById('csv-file').click();}
   else if(action==='importSave'){let added=0;for(const row of ui.importRows){if(db.contacts.some(c=>c.email&&c.email.toLowerCase()===row.email.toLowerCase()))continue;db.contacts.push({id:`c${db.nextId++}`,...row});added++;}ui.importRows=[];save();showToast(`${added} contact(s) added to this browser.`);}
   else if(action==='importCancel'){ui.importRows=[];render();}
@@ -325,15 +351,16 @@ document.addEventListener('click', e => {
   else if(action==='newTemplate'){const id=`p${db.nextId++}`;db.templates.push({id,name:'New template',subject:'',body:''});ui.selectedTemplate=id;save();render();}
   else if(action==='saveTemplate'){save();showToast('Template saved in this browser.');}
   else if(action==='reset'){ui.modal='reset';render();}
-  else if(action==='resetConfirm'){db=seed();save();ui={...ui,screen:'mail',folder:'inbox',selected:'',sidePane:'',replyOpen:false,messageOpen:{},askAnswer:'',category:'all',selectedRows:[],modal:'',compose:freshCompose(),replyDrafts:{},importRows:[]};render();showToast('Local demo reset.');}
+  else if(action==='resetConfirm'){db=seed();save();ui={...ui,screen:'mail',folder:'inbox',selected:'',sidePane:'',replyOpen:false,messageOpen:{},askAnswer:'',category:'all',selectedRows:[],modal:'',compose:freshCompose(),replyDrafts:{},replyExtras:{},importRows:[],fullScreen:false,sideWidth:50,dropoffSubmitted:''};render();showToast('Local demo reset.');}
 });
 
 document.addEventListener('input',e=>{
   const el=e.target;
   if(el.dataset.reply){ui.replyDrafts[el.dataset.reply]=el.innerText;return;}
+  if(el.dataset.replyRequest){replyExtras(el.dataset.replyRequest).requestWhat=el.value;return;}
   if(el.dataset.composeBody){ui.compose.body=el.innerText;return;}
   if(el.dataset.field){const k=el.dataset.field;if(k==='search'){ui.search=el.value;const pos=el.selectionStart;render();const n=document.querySelector('[data-field="search"]');n?.focus();n?.setSelectionRange(pos,pos);}else if(k==='askQuestion'){ui.askQuestion=el.value;}else ui.compose[k]=el.value;return;}
-  if(el.dataset.contact){const c=db.contacts.find(x=>x.id===ui.selectedContact);if(c)c[el.dataset.contact]=el.value;if(el.dataset.contact==='kind')render();return;}
+  if(el.dataset.contact){const c=db.contacts.find(x=>x.id===ui.selectedContact);if(c){c[el.dataset.contact]=el.value;if(el.dataset.contact==='kind'||el.dataset.contact==='dropoffExpiresAt')render();}return;}
   if(el.dataset.dropoff){ui.dropoffDraft[el.dataset.dropoff]=el.value;return;}
   if(el.dataset.template){const p=db.templates.find(x=>x.id===ui.selectedTemplate);if(p)p[el.dataset.template]=el.value;return;}
   if(el.dataset.security){ui.reviewSecurity[el.dataset.security]=el.value;return;}
@@ -341,8 +368,15 @@ document.addEventListener('input',e=>{
   if(el.dataset.rowCheck){if(el.checked)ui.selectedRows.push(el.dataset.rowCheck);else ui.selectedRows=ui.selectedRows.filter(x=>x!==el.dataset.rowCheck);render();}
 });
 
-document.getElementById('local-file').addEventListener('change',e=>{for(const file of e.target.files){if(!ui.compose.files.includes(file.name))ui.compose.files.push(file.name);}e.target.value='';render();showToast('Only file names were added locally; no file was uploaded.');});
+document.getElementById('local-file').addEventListener('change',e=>{const files=ui.fileTarget==='reply'?replyExtras(getThread().id).files:ui.compose.files;for(const file of e.target.files){if(!files.includes(file.name))files.push(file.name);}e.target.value='';render();showToast('Only file names were added locally; no file was uploaded.');});
 document.getElementById('dropoff-file').addEventListener('change',e=>{for(const file of e.target.files){if(!ui.dropoffDraft.files.includes(file.name))ui.dropoffDraft.files.push(file.name);}e.target.value='';render();showToast('Only file names were added locally; no file was uploaded.');});
 document.getElementById('csv-file').addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;ui.importRows=csvParse(await file.text());e.target.value='';setScreen('contacts');showToast(ui.importRows.length?`${ui.importRows.length} CSV row(s) ready to review.`:'No recognized contact rows found.');});
+
+let activeResizer=null;
+document.addEventListener('pointerdown',e=>{const handle=e.target.closest('.pane-resizer');if(!handle)return;activeResizer=handle;handle.setPointerCapture(e.pointerId);});
+document.addEventListener('pointermove',e=>{if(!activeResizer)return;const inner=activeResizer.parentElement,rect=inner.getBoundingClientRect();ui.sideWidth=Math.max(28,Math.min(72,Math.round((rect.right-e.clientX)/rect.width*100)));ui.focusExpanded=false;inner.style.setProperty('--side-width',`${ui.sideWidth}%`);});
+document.addEventListener('pointerup',()=>{activeResizer=null;});
+document.addEventListener('pointercancel',()=>{activeResizer=null;});
+document.addEventListener('keydown',e=>{if(!e.target.classList.contains('pane-resizer')||!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();ui.sideWidth=Math.max(28,Math.min(72,ui.sideWidth+(e.key==='ArrowLeft'?5:-5)));ui.focusExpanded=false;render();document.querySelector('.pane-resizer')?.focus();});
 
 render();

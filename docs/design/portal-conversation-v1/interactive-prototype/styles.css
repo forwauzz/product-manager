@@ -171,3 +171,31 @@ body{font-size:14px;line-height:1.5}
 .dropoff-form .attached-row{font-size:13px}
 @media(max-width:1080px){.row-open{grid-template-columns:minmax(110px,155px) minmax(0,1fr) auto}}
 @media(max-width:760px){.row-open{grid-template-columns:minmax(85px,115px) minmax(0,1fr) auto}.row-meta time{font-size:11px}}
+/* Full-screen conversation and the two resizable reading modes. */
+.thread-fullscreen{grid-template-columns:minmax(0,1fr)}
+.thread-fullscreen .sidebar,.thread-fullscreen .top{display:none}
+.thread-fullscreen .main{height:100vh}
+.thread-fullscreen .portal-layout.thread-open{height:100%}
+.portal-layout.thread-open{grid-template-columns:minmax(0,1fr)}
+.portal-layout.thread-open .portal-folders{display:none}
+.reading-inner>.focus{width:var(--side-width,50%);min-width:0;flex:none}
+.reading-inner>.focus.expanded{width:75%}
+.pane-resizer{width:9px;flex:none;cursor:col-resize;background:#e8e5db;display:grid;place-items:center;touch-action:none}
+.pane-resizer:hover{background:#d8ceaa}
+.pane-resizer span{height:46px;width:3px;border-radius:4px;background:#ab995a}
+.pane-resizer:focus-visible{outline:2px solid #ad9f48;outline-offset:-2px}
+.reply-attachments{display:flex;gap:8px;flex-wrap:wrap;padding:0 14px 10px}
+.reply-request{padding:10px 14px 14px;border-top:1px solid #e5e4de}
+.reply-request label{display:block;font-size:13px;font-weight:700;margin-bottom:7px}
+.reply-request textarea{width:100%;min-height:74px;padding:10px;border:1px solid #dad8cf;border-radius:8px;background:#fff;font:inherit;font-size:14px;resize:vertical}
+.reply-security{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.reply-security label{font-size:12px;color:#5b594f}
+.reply-security select{display:block;width:100%;margin-top:6px;padding:10px;border:1px solid #dddcd5;border-radius:8px;background:#fff;font:inherit;font-size:13px}
+.responsible-contact{margin:20px 0;padding:16px;border:1px solid #e5e4de;border-radius:12px;background:#f9f8f4}
+.responsible-contact h3{margin:0 0 11px;font-size:15px}
+.responsible-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.responsible-grid label{display:block;margin:0;font-size:12px}
+.responsible-grid input{display:block;width:100%;margin-top:5px}
+.dropoff-card>label{display:block;margin:10px 0 6px;font-size:12px;font-weight:700}
+.dropoff-card input[type=date]{display:block;width:min(100%,210px);padding:9px;border:1px solid #ddd7bd;border-radius:8px;font:inherit;font-size:13px;background:#fff}
+@media(max-width:700px){.reading-inner>.focus{width:var(--side-width,50%)}.reply-security,.responsible-grid{grid-template-columns:1fr}.thread-toolbar .button{font-size:12px}}
