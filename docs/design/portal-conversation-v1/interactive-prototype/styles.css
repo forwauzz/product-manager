@@ -144,3 +144,30 @@ body{font-family:ALIE Manrope,Manrope,Arial,sans-serif;-webkit-font-smoothing:an
 .dropoff-form textarea{min-height:145px;resize:vertical}
 .dropoff-form>small{display:block;margin-top:16px;color:#8b877a;font-size:10px;line-height:1.5}
 .dropoff-form .attached-row{font-size:11px;margin-top:10px}
+/* Reading sizes match the ALIE workspace more closely without enlarging the chrome. */
+body{font-size:14px;line-height:1.5}
+.workspace,.nav-item,.top .top-link,.top-right,.button,.portal-compose,.portal-folder,.inbox-categories button,.row-open,.list-panel .row{font-size:14px}
+.nav-item{height:46px}
+.sidebar-foot,.portal-folder-foot,.inbox-top small,.inbox-toolbar,.row-meta,.row-case,.thread-count,.thread-tag,.thread-audit,.message-preview,.ask-context,.ask-citation,.ask-compose small,.dropoff-card>small,.dropoff-form>small{font-size:12px}
+.nav-label,.portal-folder-label,.eyebrow,.concept,.review-line b,.ask-answer small{font-size:11px}
+.portal-folder{min-height:43px}
+.portal-compose{min-height:50px;width:154px}
+.inbox-top h1,.page-heading h1{font-size:27px}
+.inbox-search,.form-row input,.form-row select,.review-line select,.review-line input,.detail-panel input,.detail-panel textarea,.modal input,.modal textarea{font-size:14px}
+.inbox-row{min-height:62px}
+.row-open{height:auto;min-height:61px;grid-template-columns:minmax(135px,205px) minmax(0,1fr) auto}
+.row-subject,.row-snippet{line-height:1.45}
+.thread-title h1{font-size:25px}
+.thread-message-toggle strong,.reply-to,.dropoff-head b{font-size:15px}
+.thread-message-toggle small,.thread-message-header time,.case-bar,.attachment,.attachment button,.focus-head,.focus-tabs button,.focus-pages,.focus-picker label,.ask-suggestions button,.ask-compose textarea{font-size:12.5px}
+.thread-message-body,.editor,.compose-editor,.review-line,.detail-panel label,.modal p,.modal-list button,.modal label,.dropoff-card p,.dropoff-form p,.dropoff-form label,.dropoff-form input,.dropoff-form textarea{font-size:15px}
+.compose-editor,.editor{line-height:1.7}
+.form-row{min-height:56px}
+.form-row label,.delivery-modes span,.details-row summary,.detail-fields label,.request-options label,.request-options input,.request-options select,.review-card p,.list-panel .row small,.dropoff-head small{font-size:12.5px}
+.page-heading small,.request-card textarea,.request-card h3,.compose-footer,.review-card h2,.detail-panel h2,.ask-answer,.ask-intro p,.fake-pdf,.focus-empty,.notice{font-size:14px}
+.request-card textarea{min-height:82px}
+.focus-tabs button{padding:10px 11px}
+.ask-suggestions button{line-height:1.5}
+.dropoff-form .attached-row{font-size:13px}
+@media(max-width:1080px){.row-open{grid-template-columns:minmax(110px,155px) minmax(0,1fr) auto}}
+@media(max-width:760px){.row-open{grid-template-columns:minmax(85px,115px) minmax(0,1fr) auto}.row-meta time{font-size:11px}}
