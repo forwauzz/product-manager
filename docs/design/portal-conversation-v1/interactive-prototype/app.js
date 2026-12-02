@@ -54,9 +54,9 @@ try { db = JSON.parse(localStorage.getItem(STORAGE_KEY)) || seed(); } catch { db
 if (!db?.threads || !db?.cases || !db?.contacts || !db?.templates) db = seed();
 const freshCompose = () => ({ audience: 'external', to: '', toName: '', organization: '', mobile: '', attention: '', caseId: '', subject: '', body: '', files: [], requestOn: false, requestWhat: '', requestType: 'Documents', requestFormats: 'PDF, TIFF or JPEG', requestMax: 5, requestDue: '', patientInitials: '', mode: 'new', threadId: '' });
 let ui = {
-  screen: 'mail', folder: 'inbox', selected: '', category: 'all', selectedRows: [], search: '', focus: false, focusExpanded: false,
+  screen: 'mail', folder: 'inbox', selected: '', category: 'all', selectedRows: [], search: '', sidePane: '', focusExpanded: false, replyOpen: false, messageOpen: {},
   focusFiles: ['Evaluation request.pdf'], focusFile: 'Evaluation request.pdf', focusPage: 1, focusPicking: false,
-  ask: false, askQuestion: '', askAnswer: '', replyDrafts: {}, modal: '', modalSelected: [], toast: '',
+  askQuestion: '', askAnswer: '', replyDrafts: {}, modal: '', modalSelected: [], toast: '',
   compose: freshCompose(), reviewSecurity: { channel: 'Separate email code', expiry: 14, views: 5 }, pendingAction: '',
   reviewFrom: 'compose', selectedContact: 'c1', selectedTemplate: 'p1', importRows: []
 };
@@ -120,26 +120,36 @@ function mail() {
       <input type="checkbox" aria-label="Select ${attr(x.subject)}" data-row-check="${attr(x.id)}" ${ui.selectedRows.includes(x.id)?'checked':''}><button class="row-star ${x.starred?'on':''}" data-action="star" data-id="${attr(x.id)}" aria-label="${x.starred?'Unstar':'Star'} ${attr(x.subject)}">${x.starred?'★':'☆'}</button>
       <button class="row-open" data-action="thread" data-id="${attr(x.id)}"><strong>${esc(x.participant)}</strong><span class="row-subject">${esc(x.subject)} <span class="row-snippet">– ${esc((last.body||'').replace(/\s+/g,' ').slice(0,150))}</span></span>
       <span class="row-meta">${fileCount?`<span title="${fileCount} file${fileCount===1?'':'s'}">▧</span>`:''}<span class="row-case">${x.caseId?`#${esc(x.caseId)}`:'Needs case'}</span><time>${esc(x.stamp)}</time></span></button></div>`}).join('') || '<div class="inbox-empty">No conversations match this view.</div>'}</div></section>`;
-  return `<div class="portal-layout">${folders}<div class="portal-work">${t&&inFolder(t,ui.folder)?conversation(t):list}</div></div>`;
+  return `<div class="portal-layout ${t&&inFolder(t,ui.folder)?'thread-open':''}">${folders}<div class="portal-work">${t&&inFolder(t,ui.folder)?conversation(t):list}</div></div>`;
 }
 
 function conversation(t) {
   const c = getCase(t.caseId);
-  const focus = ui.focus ? focusPane(t, c) : '';
-  return `<section class="reading"><div class="reading-head"><button class="icon-btn" data-action="backList" aria-label="Back to ${ui.folder}">←</button><h2>${esc(t.subject)}</h2><span class="spacer"></span>
-    <button class="button gold compact" data-action="focus">▣ &nbsp; Focus ${ui.focus ? 'On' : 'Open'}</button></div>
+  const pane = ui.sidePane==='focus' ? focusPane(t,c) : ui.sidePane==='ask' ? askPane(t,c) : '';
+  return `<section class="reading"><div class="thread-toolbar"><button class="icon-btn" data-action="backList" aria-label="Back to ${ui.folder}" title="Back to ${ui.folder}">←</button><span class="toolbar-separator"></span><button class="icon-btn" data-action="star" data-id="${attr(t.id)}" aria-label="${t.starred?'Unstar':'Star'} conversation" title="${t.starred?'Unstar':'Star'} conversation">${t.starred?'★':'☆'}</button><span class="spacer"></span>
+    <button class="button compact ${ui.sidePane==='focus'?'gold':''}" data-action="focus">▣ &nbsp; Focus</button><button class="button compact ${ui.sidePane==='ask'?'gold':''}" data-action="ask">⌕ &nbsp; Ask ALIE</button></div>
+    <div class="thread-title"><h1>${esc(t.subject)}</h1><span class="thread-tag">External</span><span class="thread-tag subtle">${ui.folder==='inbox'?'Inbox':'Sent'}</span><span class="spacer"></span><span class="thread-count">${t.messages.length} messages</span></div>
     <div class="case-bar">${c ? `Linked to <b>Case #${esc(c.id)} · ${esc(c.title)}</b><button class="button text compact" data-action="changeCase">Change</button>` : `<b>No case linked</b><button class="button gold compact" data-action="changeCase">Link or create case</button>`}<span class="spacer"></span>${esc(t.status)}</div>
-    <div class="reading-inner"><div class="messages"><div class="participants">${esc(t.participant)} &nbsp; ↔ &nbsp; Dre Grégoire · ${t.messages.length} message${t.messages.length === 1 ? '' : 's'}</div>
-    ${t.messages.map(m => `<article class="message"><div class="message-head"><span class="circle ${m.from === 'Dre Grégoire' ? 'out' : ''}">${esc(m.from[0])}</span><b>${esc(m.from)}</b><time>${esc(m.date)}</time></div><p>${br(m.body)}</p>
-      ${(m.files||[]).map(f => `<span class="attachment">▧ ${esc(f)} <button data-action="openFile" data-file="${attr(f)}">Open</button></span>`).join('')}
-      ${m.request ? `<div class="notice" style="margin-top:10px">Files requested: ${esc(m.request.what)} · ${esc(m.request.formats)} · up to ${esc(m.request.max)}</div>` : ''}</article>`).join('')}
-    ${t.audit ? `<div class="small muted">Delivery history: ${t.audit.map(esc).join(' · ')}</div>` : ''}
+    <div class="reading-inner"><div class="messages thread-messages">
+    ${t.messages.map((m,i)=>{const key=`${t.id}:${i}`;const open=ui.messageOpen[key]??(i===0||i===t.messages.length-1);const own=m.from==='Dre Grégoire';return `<article class="thread-message ${open?'':'collapsed'}"><div class="thread-message-header"><span class="circle ${own?'out':''}">${esc(m.from[0])}</span>
+      <button class="thread-message-toggle" data-action="toggleMessage" data-index="${i}" aria-label="${open?'Collapse':'Expand'} message from ${attr(m.from)}"><strong>${esc(m.from)}</strong><small>${own?`to ${esc(t.participant)}`:'to Dre Grégoire'}</small>${open?'':`<span class="message-preview">${esc(m.body.replace(/\s+/g,' ').slice(0,140))}</span>`}</button>
+      <time>${esc(m.date)}</time><button class="thread-message-star" data-action="messageStar" data-index="${i}" aria-label="${m.starred?'Unstar':'Star'} message">${m.starred?'★':'☆'}</button></div>
+      ${open?`<div class="thread-message-body"><p>${br(m.body)}</p>${(m.files||[]).map(f=>`<span class="attachment">▧ ${esc(f)} <button data-action="openFile" data-file="${attr(f)}">Open</button></span>`).join('')}${m.request?`<div class="notice" style="margin-top:10px">Files requested: ${esc(m.request.what)} · ${esc(m.request.formats)} · up to ${esc(m.request.max)}</div>`:''}</div>`:''}</article>`}).join('')}
+    ${t.audit ? `<div class="thread-audit">Delivery history: ${t.audit.map(esc).join(' · ')}</div>` : ''}
     ${ui.folder==='sent' ? `<div class="sent-actions"><button class="button compact" data-action="sentAction" data-value="Resend">Resend</button><button class="button compact" data-action="sentAction" data-value="Extend">Extend</button><button class="button compact" data-action="sentAction" data-value="Revoke">Revoke</button></div>` : ''}
-    <div class="reply-card"><div class="editor" contenteditable="true" data-reply="${attr(t.id)}" data-placeholder="Write a reply…">${br(ui.replyDrafts[t.id] || '')}</div>
-      <div class="reply-actions"><button class="button compact" data-action="templatePicker" data-target="reply">▤ Template</button><button class="button compact" data-action="replyAttach">▧ Attach</button><button class="button compact" data-action="replyRequest">＋ Request files</button><button class="button primary" data-action="replyReview">Review reply →</button></div></div>
-    <div class="inline-controls"><button class="button text compact" data-action="ask">⌕ Ask ALIE about this case</button><button class="button text compact" data-action="changeCase">▢ Case actions</button></div>
-    ${ui.ask ? `<div class="inline-ask"><b>Ask ALIE · concept</b><input data-field="askQuestion" placeholder="Ask about this case" value="${attr(ui.askQuestion)}"><button class="button" data-action="askDemo">Ask demo</button><p>${ui.askAnswer ? esc(ui.askAnswer) : 'A real answer would use this case and cite its sources. This prototype shows no AI-generated medical answer.'}</p></div>` : ''}
-    </div>${focus}</div></section>`;
+    ${ui.replyOpen ? `<div class="reply-card"><div class="reply-to">Reply to ${esc(t.participant)}</div><div class="editor" contenteditable="true" data-reply="${attr(t.id)}" data-placeholder="Write a reply…">${br(ui.replyDrafts[t.id] || '')}</div>
+      <div class="reply-actions"><button class="button compact" data-action="templatePicker" data-target="reply">▤ Template</button><button class="button compact" data-action="replyAttach">▧ Attach</button><button class="button compact" data-action="replyRequest">＋ Request files</button><span class="spacer"></span><button class="button text compact" data-action="replyClose">Close</button><button class="button primary" data-action="replyReview">Review reply →</button></div></div>`
+      : `<div class="thread-bottom-actions"><button class="button" data-action="replyOpen">↩ &nbsp; Reply</button><button class="button" data-action="replyRequest">＋ &nbsp; Request files</button></div>`}
+    </div>${pane}</div></section>`;
+}
+
+function askPane(t,c) {
+  return `<aside class="focus ask-pane ${ui.focusExpanded?'expanded':''}"><div class="focus-head"><strong>⌕ &nbsp; Ask ALIE</strong><span class="spacer"></span><button class="icon-btn" data-action="focusExpand" aria-label="Expand Ask ALIE" title="Expand pane">⤢</button><button class="icon-btn" data-action="ask" aria-label="Close Ask ALIE" title="Close pane">−</button></div>
+    <div class="ask-context">${c?`Case #${esc(c.id)} · ${esc(c.title)}`:'This conversation is not linked to a case yet'}</div>
+    <div class="ask-content"><div class="ask-intro"><span class="ask-mark">✦</span><h2>Ask about this case</h2><p>Review the conversation and case material side by side. A live answer would link back to its source pages.</p></div>
+    ${ui.askAnswer?`<div class="ask-answer"><small>EXAMPLE RESPONSE · FICTIONAL</small><p>${esc(ui.askAnswer)}</p><div class="ask-citation">▧ Evaluation request.pdf &nbsp; · &nbsp; Job description.pdf</div></div>`:''}
+    <div class="ask-suggestions"><button data-action="askSuggestion" data-question="What does the employer need answered?">What does the employer need answered?</button><button data-action="askSuggestion" data-question="Which documents relate to the current duties?">Which documents relate to the current duties?</button></div></div>
+    <div class="ask-compose"><textarea data-field="askQuestion" placeholder="Ask about this case…">${esc(ui.askQuestion)}</textarea><button class="button primary" data-action="askDemo">Ask →</button><small>Local concept. No AI call or case analysis.</small></div></aside>`;
 }
 
 function focusPane(t, c) {
@@ -233,16 +243,16 @@ document.addEventListener('click', e => {
   const btn=e.target.closest('[data-action]'); if(!btn)return;
   const action=btn.dataset.action;
   if(action==='modalBackdrop' && e.target!==btn)return;
-  if(action==='nav'){const s=btn.dataset.screen;if(s==='other')ui.modal='other';else if(s==='askNav'){ui.screen='mail';ui.ask=true;}else{if(s==='mail')ui.selected='';setScreen(s);}render();}
-  else if(action==='folder'){ui.folder=btn.dataset.folder;ui.selected='';ui.selectedRows=[];ui.category='all';ui.search='';render();}
+  if(action==='nav'){const s=btn.dataset.screen;if(s==='other')ui.modal='other';else if(s==='askNav'){ui.screen='mail';if(ui.selected)ui.sidePane='ask';else showToast('Open a conversation to use Ask ALIE.');}else{if(s==='mail'){ui.selected='';ui.sidePane='';}setScreen(s);}render();}
+  else if(action==='folder'){ui.folder=btn.dataset.folder;ui.selected='';ui.sidePane='';ui.selectedRows=[];ui.category='all';ui.search='';render();}
   else if(action==='category'){ui.category=btn.dataset.value;ui.selected='';ui.selectedRows=[];render();}
-  else if(action==='backList'){ui.selected='';ui.focus=false;render();}
+  else if(action==='backList'){ui.selected='';ui.sidePane='';ui.replyOpen=false;render();}
   else if(action==='refreshList'){showToast('Local demo is up to date.');}
   else if(action==='star'){const t=db.threads.find(x=>x.id===btn.dataset.id);t.starred=!t.starred;save();render();}
-  else if(action==='thread'){ui.selected=btn.dataset.id;ui.focus=false;ui.ask=false;ui.focusPage=1;ui.focusFiles=[];ui.focusFile='';render();}
+  else if(action==='thread'){ui.selected=btn.dataset.id;ui.sidePane='';ui.replyOpen=false;ui.messageOpen={};ui.focusPage=1;ui.focusFiles=[];ui.focusFile='';ui.askAnswer='';render();}
   else if(action==='new')newCompose();
   else if(action==='audience'){ui.compose.audience=btn.dataset.value;ui.compose.to='';ui.compose.toName='';if(ui.compose.audience==='private')ui.compose.requestOn=false;render();}
-  else if(action==='focus'){ui.focus=!ui.focus;ui.focusPicking=false;if(ui.focus&&!ui.focusFiles.length){const t=getThread();ui.focusFiles=(getCase(t?.caseId)?.files||t?.messages.flatMap(m=>m.files||[])||[]).slice(0,1);ui.focusFile=ui.focusFiles[0]||'';}render();}
+  else if(action==='focus'){ui.sidePane=ui.sidePane==='focus'?'':'focus';ui.focusPicking=false;if(ui.sidePane==='focus'&&!ui.focusFiles.length){const t=getThread();ui.focusFiles=(getCase(t?.caseId)?.files||t?.messages.flatMap(m=>m.files||[])||[]).slice(0,1);ui.focusFile=ui.focusFiles[0]||'';}render();}
   else if(action==='focusExpand'){ui.focusExpanded=!ui.focusExpanded;render();}
   else if(action==='focusPick'){ui.focusPicking=!ui.focusPicking;ui.modalSelected=[];render();}
   else if(action==='focusAdd'){ui.focusFiles=[...new Set([...ui.focusFiles,...ui.modalSelected])];ui.focusFile=ui.modalSelected[0]||ui.focusFile;ui.focusPage=1;ui.focusPicking=false;ui.modalSelected=[];render();}
@@ -255,8 +265,13 @@ document.addEventListener('click', e => {
   else if(action==='changeCase'){ui.modal='case';render();}
   else if(action==='linkCase'){const t=getThread();t.caseId=btn.dataset.id;t.status='Case linked';save();ui.modal='';render();showToast('Conversation linked to case.');}
   else if(action==='createCase'){const title=document.getElementById('new-case-title')?.value.trim();if(!title){showToast('Enter a case title.');return;}const id=String(2050+db.nextId++);db.cases.push({id,title,files:[]});const t=getThread();t.caseId=id;t.status='Case linked';save();ui.modal='';render();showToast('Fictional case created and linked.');}
-  else if(action==='ask'){ui.ask=!ui.ask;render();}
-  else if(action==='askDemo'){ui.askAnswer='Demo only: a real ALIE answer would need to cite the relevant case pages. No case analysis was performed.';render();}
+  else if(action==='ask'){ui.sidePane=ui.sidePane==='ask'?'':'ask';render();}
+  else if(action==='askSuggestion'){ui.askQuestion=btn.dataset.question;render();document.querySelector('.ask-compose textarea')?.focus();}
+  else if(action==='askDemo'){if(!ui.askQuestion.trim()){showToast('Enter a question about the case.');return;}ui.askAnswer='This is a fictional example. In ALIE, an answer would identify relevant case facts and cite the source pages for professional review. No case analysis was performed.';render();}
+  else if(action==='toggleMessage'){const t=getThread();const i=Number(btn.dataset.index),key=`${t.id}:${i}`;ui.messageOpen[key]=!(ui.messageOpen[key]??(i===0||i===t.messages.length-1));render();}
+  else if(action==='messageStar'){const t=getThread();const m=t.messages[Number(btn.dataset.index)];m.starred=!m.starred;save();render();}
+  else if(action==='replyOpen'){ui.replyOpen=true;render();const list=document.querySelector('.messages');if(list)list.scrollTop=list.scrollHeight;}
+  else if(action==='replyClose'){ui.replyOpen=false;render();}
   else if(action==='replyReview'){const t=getThread();newCompose('reply',t);}
   else if(action==='replyAttach'||action==='replyRequest'){const t=getThread();newCompose('reply',t);if(action==='replyRequest'){ui.compose.requestOn=true;render();}else{ui.modal='caseFiles';render();}}
   else if(action==='templatePicker'){ui.modal='templates';ui.templateTarget=btn.dataset.target;render();}
@@ -287,7 +302,7 @@ document.addEventListener('click', e => {
   else if(action==='newTemplate'){const id=`p${db.nextId++}`;db.templates.push({id,name:'New template',subject:'',body:''});ui.selectedTemplate=id;save();render();}
   else if(action==='saveTemplate'){save();showToast('Template saved in this browser.');}
   else if(action==='reset'){ui.modal='reset';render();}
-  else if(action==='resetConfirm'){db=seed();save();ui={...ui,screen:'mail',folder:'inbox',selected:'',category:'all',selectedRows:[],modal:'',compose:freshCompose(),replyDrafts:{},importRows:[]};render();showToast('Local demo reset.');}
+  else if(action==='resetConfirm'){db=seed();save();ui={...ui,screen:'mail',folder:'inbox',selected:'',sidePane:'',replyOpen:false,messageOpen:{},askAnswer:'',category:'all',selectedRows:[],modal:'',compose:freshCompose(),replyDrafts:{},importRows:[]};render();showToast('Local demo reset.');}
 });
 
 document.addEventListener('input',e=>{
