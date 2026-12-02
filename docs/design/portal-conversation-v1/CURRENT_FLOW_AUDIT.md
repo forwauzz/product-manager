@@ -43,3 +43,19 @@ The [Gestion Optimed pilot](https://wiki.alie.app/#/pilots/mx57qau9x238p/overvie
 ## Evidence boundaries
 
 This audit records visible production UI and pilot summary, not code-level verification or an end-to-end external recipient test. Both wizards were advanced using preview-only values and cancelled before Send. No recipient, permission, case content or record was changed.
+
+## December 2 end-to-end file request test
+
+This later test used the production Demo_Health workspace and `uzzielt@techehealthservices.com` as the external recipient. The request was clearly labeled **TEST ONLY**, had no case selected, and asked only for a synthetic PDF with no patient or employer data. It was a real request and upload, not a preview. The generated access code and tokenized upload URL are intentionally omitted here.
+
+| Stage | Observed result |
+| --- | --- |
+| Create in workspace Portal | New > Request files opened four steps: Describe, Recipient, Access, Send. The no-case option said files would reach the workspace inbox and could be linked when they arrived. The description step offered title, What is needed, optional type/due date/patient initials, file limit, and allowed formats. |
+| Recipient and access | Name, organization and email were required; mobile was optional. Internal Attention defaulted to the current user. The access step offered 7, 14 or 30 days and said the code would be generated at send and shown once. |
+| Review and send | The review displayed the recipient-visible request and workspace routing. ALIE confirmed the request was sent and displayed an upload link and one-time code. It said the code should be given through a separate channel. |
+| Recipient mail | Two messages from `noreply@alie.app` reached the **same specified mailbox** at about 08:22 Toronto time: a document-request email with the upload link and a separate bilingual access-code email. Thus "separate email" did not mean a separate channel in this configuration. The first email used a generic subject instead of the custom request title. Its body named the recipient as the person who requested the documents and referred to a generic `Document request` case, although no case was chosen. |
+| Recipient page | The link opened a four-step visual flow: Verify, Review, Upload, Receipt. A six-digit code was required; no ALIE account was needed. After verification the page showed the request title and instructions, PDF/TIFF/JPEG, a 250 MB maximum, five available upload slots, and an optional sender note. The separate Review step was not presented as an additional user action during this test. |
+| Upload and receipt | A 670-byte synthetic PDF and a test-only sender note were submitted. The page reported `File transmitted` and receipt `5E9C7FF9` at 08:24 Toronto time. It claimed delivery to the requesting case even though this request had no case. |
+| ALIE result | The workspace Inbox changed from Awaiting to Received and showed `1 file received`. Opening the item displayed the PDF as an attachment, `NO CASE`, `Add to sources`, and a suggestion to create a new case. Reply was disabled on this item. The file was not linked to a case or added to sources in this test. |
+
+Confirmed design implications: the current external page accepts a file plus a short sender note, but has no general free-text answer without a file; the received item is not a conversational thread; and the no-case wording is inconsistent across the sender, email and recipient views. This test did not exercise a case-linked request, SMS verification, repeat upload, revoke/expiry, or a third party replying to a message.
