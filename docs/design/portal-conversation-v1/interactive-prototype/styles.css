@@ -199,3 +199,12 @@ body{font-size:14px;line-height:1.5}
 .dropoff-card>label{display:block;margin:10px 0 6px;font-size:12px;font-weight:700}
 .dropoff-card input[type=date]{display:block;width:min(100%,210px);padding:9px;border:1px solid #ddd7bd;border-radius:8px;font:inherit;font-size:13px;background:#fff}
 @media(max-width:700px){.reading-inner>.focus{width:var(--side-width,50%)}.reply-security,.responsible-grid{grid-template-columns:1fr}.thread-toolbar .button{font-size:12px}}
+.contact-link-quick{padding:15px 16px;margin:0 0 20px;border:1px solid #d9cda5;border-radius:11px;background:#faf8ef}
+.contact-link-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.contact-link-heading strong{font-size:15px}
+.contact-link-quick p{margin:10px 0 0;font-size:13px;color:#656154}
+.contact-link-quick label{margin:12px 0 6px;color:#5a574d;font-size:12px}
+.contact-link-copy{display:flex;gap:8px;align-items:center}
+.contact-link-copy input{min-width:0;flex:1;background:#fff;color:#28271f;font-size:13px}
+.contact-link-copy .button,.contact-link-quick>.button{margin-top:0;white-space:nowrap}
+.contact-link-quick small{display:block;margin-top:8px;color:#736f62;font-size:12px}
