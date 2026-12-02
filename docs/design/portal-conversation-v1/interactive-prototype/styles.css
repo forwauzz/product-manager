@@ -125,3 +125,22 @@ body{font-family:ALIE Manrope,Manrope,Arial,sans-serif;-webkit-font-smoothing:an
 .button.gold{background:#f3edd4;border-color:#dfd3a4;color:#685c2b}
 .button.text{color:#6b6b60}
 @media(max-width:1050px){.brand{font-size:0}.brand .monogram{font-size:18px}}
+.dropoff-card{margin-top:23px;padding:17px;border:1px solid #ddd7bd;border-radius:13px;background:#faf8f0;color:#302d22}
+.dropoff-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.dropoff-head b{display:block;font-size:13px}
+.dropoff-head small{display:block;margin-top:4px;color:#777262}
+.dropoff-card p{font-size:11px;line-height:1.5;color:#68675b}
+.dropoff-card>small{display:block;margin-top:11px;color:#8b877a;font-size:10px}
+.dropoff-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:15px}
+.dropoff-on,.dropoff-off{border-radius:12px;padding:4px 9px;font-size:10px;white-space:nowrap;background:#e6f0e8;color:#286044}
+.dropoff-off{background:#eee9e3;color:#785f42}
+.dropoff-page{min-height:100vh;background:#f6f5f1;display:grid;place-items:center;padding:30px}
+.dropoff-form{width:min(100%,550px);padding:32px;background:#fbfaf9;border:1px solid #e5e4de;border-radius:17px;box-shadow:0 14px 45px #211e120c}
+.dropoff-form h1{font-family:ALIE Libre Baskerville,Georgia,serif;font-size:25px;margin:8px 0 12px}
+.dropoff-form p{font-size:12px;color:#6b6b60;line-height:1.6;margin:0 0 22px}
+.dropoff-form label{display:block;font-size:11px;font-weight:700;margin:15px 0 6px}
+.dropoff-form input,.dropoff-form textarea{width:100%;border:1px solid #dddcd5;border-radius:9px;background:#fff;color:#181711;padding:11px;font:inherit;font-size:12px;outline:none}
+.dropoff-form input:focus,.dropoff-form textarea:focus{border-color:#ad9f48}
+.dropoff-form textarea{min-height:145px;resize:vertical}
+.dropoff-form>small{display:block;margin-top:16px;color:#8b877a;font-size:10px;line-height:1.5}
+.dropoff-form .attached-row{font-size:11px;margin-top:10px}
