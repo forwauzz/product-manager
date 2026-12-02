@@ -4,6 +4,7 @@ import { handleApi, handlePublic } from "../shared/core.js";
 import { D1Store } from "./store-d1.js";
 import { KnowledgeD1Store } from './knowledge-store.js';
 import { knowledgeRequest } from '../shared/knowledge-http.js';
+import {backupDocument} from './knowledge-drive.js';
 import { syncAll as driveSyncAll, status as driveStatus, configured as driveConfigured, oauthReady as driveOauthReady, authUrl as driveAuthUrl, finishConnect as driveFinishConnect, disconnect as driveDisconnect, connectedAccount as driveAccount, pushRecord as drivePush, calendarConnected } from "./drive.js";
 import { syncCalendar, status as calendarStatus, pushSession as calendarPush } from "./calendar.js";
 
@@ -95,6 +96,12 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
     const required = !!env.APP_PASSCODE;
+    if(/^\/api\/kb\/records\/[a-zA-Z0-9_-]+\/backup$/.test(path)&&request.method==='POST'){
+      if(!await isAuthed(request,env))return jsonResponse(401,{error:'Sign in first.'});
+      if(request.headers.get('Origin')&&request.headers.get('Origin')!==url.origin)return jsonResponse(403,{error:'Use the editor on this site.'});
+      if(request.headers.get('Sec-Fetch-Site')==='cross-site')return jsonResponse(403,{error:'Use the editor on this site.'});
+      try{const body=await request.json();return jsonResponse(200,await backupDocument(env,path.split('/')[4],body.version));}catch(e){return jsonResponse(e.status||503,{error:e.status?e.message:'Drive backup could not start.'});}
+    }
     if(path.startsWith('/api/kb/')||path.startsWith('/api/academy/'))return knowledgeRequest(request,new KnowledgeD1Store(env.DB,env.KB_ASSETS),new D1Store(env.DB),await isAuthed(request,env));
     if(['/academy','/academy.html'].includes(path)||path.startsWith('/knowledge-assets/')) {
       const result=await env.ASSETS.fetch(request);const headers=new Headers(result.headers);headers.set('X-Content-Type-Options','nosniff');headers.set('Referrer-Policy','no-referrer');return new Response(result.body,{status:result.status,headers});

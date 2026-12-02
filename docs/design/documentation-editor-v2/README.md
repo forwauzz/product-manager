@@ -1,6 +1,6 @@
 # ALIE documentation editor concept
 
-Status: design for review. The linked prototype is local and does not save records.
+Status: design reference. The working internal documentation flow was released on 1 December 2026. See [shipped workflow](../../implementation/internal-documentation-v1.md). The static prototypes in this folder do not save records.
 
 ## One editor, three document types
 

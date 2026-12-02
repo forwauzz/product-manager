@@ -15,8 +15,21 @@ export function validateAsset(bytes, mime) {
   if (!ok) fail(400, 'Use a valid PNG, JPEG or WebP image.');
 }
 export function cleanRecord(input, old) {
-  if (!input || !['feature','guide'].includes(input.kind)) fail(400, 'Choose a feature or guide.');
+  if (!input || !['feature','guide','document'].includes(input.kind)) fail(400, 'Choose a feature, guide or document.');
   if (old && old.kind !== input.kind) fail(400, 'Record type cannot change.');
+  if (input.kind === 'document') {
+    const type = input.docType || 'unclassified';
+    if (!['feature','workflow','technical','unclassified'].includes(type)) fail(400,'Choose a valid document type.');
+    if (input.relatedIds !== undefined && !Array.isArray(input.relatedIds)) fail(400,'Related pages must be a list.');
+    const title=str(input.title,180).trim(),body=str(input.body,LIMIT);
+    if(!title)fail(400,'A title is required.');
+    const revision=old?old.revision+1:1;
+    const previous=old?[...(old.history||[]),{revision:old.revision,title:old.title,body:old.body,source:old.source,updatedAt:old.updatedAt}].slice(-15):[];
+    const source=(input.source&&typeof input.source==='object')?{name:str(input.source.name,180),mime:str(input.source.mime,100),text:str(input.source.text,LIMIT),assetId:str(input.source.assetId,100)}:old?.source||null;
+    const r={id:old?.id||'kb_'+crypto.randomUUID(),kind:'document',docType:type,title,summary:str(input.summary,500),body,product:str(input.product,100),owner:str(input.owner,100),status:['draft','reviewed','current','needs-update'].includes(input.status)?input.status:'draft',featureId:str(input.featureId,100),relatedIds:(input.relatedIds||[]).slice(0,30).map(x=>str(x,100)),source,revision,history:previous,drive:{...(old?.drive||{}),status:'pending'},updatedAt:new Date().toISOString()};
+    if(new TextEncoder().encode(JSON.stringify(r)).length>1500000)fail(413,'Document is too large. Split it into smaller pages.');
+    return r;
+  }
   for(const [name,value] of [['pilotIds',input.pilotIds],['areas',input.meta?.areas],['screenshots',input.screenshots]])if(value!==undefined&&!Array.isArray(value))fail(400,name+' must be a list.');
   const r = { id: old?.id || 'kb_' + crypto.randomUUID(), kind: input.kind, title: str(input.title, 180).trim(), featureId: str(input.featureId,100), topic: str(input.topic,100), pilotIds: (input.pilotIds || []).slice(0,30).map(x=>str(x,100)), updatedAt: new Date().toISOString(), sections: {}, locales: {}, meta: {}, screenshots: [], published: old?.published || null, revisions: old?.revisions || [] };
   r.rolePaths = r.kind === 'guide' ? normalizeRolePaths(input.rolePaths ?? old?.rolePaths ?? []) : [];

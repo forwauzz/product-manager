@@ -11,6 +11,23 @@ export async function knowledgeRequest(request,store,productStore,authed) {
       if(request.headers.get('Sec-Fetch-Site')==='cross-site')return json(403,{error:'Use the editor on this site.'});
     }
     if(path==='/api/kb/catalog'&&authed&&request.method==='GET')return json(200,catalog((await productStore.load()).state));
+    if(path==='/api/kb/sources'&&authed&&request.method==='POST') {
+      const name=decodeURIComponent(request.headers.get('X-Filename')||'source').slice(0,180);
+      const ext=name.toLowerCase().match(/\.(md|txt|docx|png|jpe?g)$/)?.[1];
+      if(!ext)return json(400,{error:'Use Markdown, TXT, DOCX, PNG or JPEG.'});
+      if(Number(request.headers.get('Content-Length'))>8388608)return json(413,{error:'Source exceeds 8 MB.'});
+      const bytes=new Uint8Array(await request.arrayBuffer());if(!bytes.length||bytes.length>8388608)return json(413,{error:'Source must be between 1 byte and 8 MB.'});
+      const mime=ext==='docx'?'application/vnd.openxmlformats-officedocument.wordprocessingml.document':ext==='png'?'image/png':ext==='jpg'||ext==='jpeg'?'image/jpeg':'text/plain';
+      if(ext==='docx'&&!(bytes[0]===80&&bytes[1]===75))return json(400,{error:'Invalid DOCX file.'});
+      if(ext==='png'||ext==='jpg'||ext==='jpeg')validateAsset(bytes,mime);
+      const id='src_'+crypto.randomUUID();await store.putSource(id,bytes,{mime,name});return json(201,{id,url:'/api/kb/sources/'+id});
+    }
+    if(path.startsWith('/api/kb/sources/')&&request.method==='GET'&&authed) {
+      const id=path.split('/')[4],owned=(await store.list()).some(r=>r.kind==='document'&&(r.source?.assetId===id||r.history?.some(h=>h.source?.assetId===id)));
+      if(!owned)return json(404,{error:'Source not found.'});
+      const source=await store.getSource(id);if(!source)return json(404,{error:'Source not found.'});
+      return new Response(source.bytes,{headers:{'Content-Type':'application/octet-stream','Content-Disposition':`attachment; filename="${String(source.name||'source').replace(/[^a-zA-Z0-9._-]/g,'_')}"`,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+    }
     if(path==='/api/kb/assets'&&authed&&request.method==='POST') {
       if(Number(request.headers.get('Content-Length'))>8388608)return json(413,{error:'Image exceeds 8 MB.'});
       const bytes=new Uint8Array(await request.arrayBuffer()),mime=request.headers.get('Content-Type')?.split(';')[0];validateAsset(bytes,mime);
