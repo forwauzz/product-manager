@@ -427,6 +427,20 @@ button.zdecline:hover { border-color:var(--gold); }
 .zsaveidea:hover { background:#c4a56e; border:0; } .zsaveidea:disabled { opacity:.65; cursor:default; }
 .zideafoot { display:flex; flex-direction:column; gap:10px; align-items:flex-start; margin-top:22px; }
 .zpaneltop { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; } .zpaneltop .zh2 { margin-bottom:8px; }
+.zmeetingfile { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 0; border-bottom:1px solid var(--line); }
+.zmeetingfile > div { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.zmeetingfile b { overflow-wrap:anywhere; }
+.zmeetingfile .zbtn { flex-shrink:0; }
+.zmeetingfile { flex-wrap:wrap; }
+.zmeetingpreviewhost { flex:0 0 100%; min-width:0; }
+.zmeetingpreview { padding:18px; border:1px solid var(--line); border-radius:14px; background:var(--surface, #fff); max-height:620px; overflow:auto; }
+.zmeetingpreviewtext { line-height:1.6; overflow-wrap:anywhere; }
+.zmeetingpreviewtext ul { padding-left:24px; }
+.zmeetingpreviewtext li { margin:8px 0; }
+.zmeetingfigure { margin:20px 0; }
+.zmeetingfigure img { display:block; max-width:100%; height:auto; border:1px solid var(--line); border-radius:10px; }
+.zmeetingfigure figcaption { margin-top:6px; }
+@media (max-width:600px) { .zmeetingfile { align-items:flex-start; flex-direction:column; } }
 .znext .zbtnrow { margin-top:auto; } .znext .zbtnrow .zbtn { margin-top:0; }
 @media (max-width:860px) {
   .burger { display:none !important; }

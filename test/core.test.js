@@ -11,6 +11,14 @@ test("seed is well formed and normalize is idempotent", () => {
   assert.deepEqual(again, s);
 });
 
+test("meeting feedback preview survives normalization with image references", () => {
+  const state = seed();
+  state.pilots = [{ id: "pilot-preview", name: "Le Cabinet M", sessions: [{ id: "session-preview", files: [{ id: "feedback", name: "Feedback", previewMarkdown: "- Duplicate entry on page 5\n\n![Source page](/api/kb/assets/img_abc123)", link: "https://drive.google.com/file/d/example/view" }] }] }];
+  const pilot = state.pilots[0];
+  const normalized = normalize(state);
+  assert.equal(normalized.pilots[0].sessions[0].files[0].previewMarkdown, pilot.sessions[0].files[0].previewMarkdown);
+});
+
 test("normalize builds a usable document from garbage", () => {
   const s = normalize({ projects: "nope", features: [{ name: 1 }, null, { id: 7, project: "x" }], people: null, spaces: [1, " A "], current: 9 });
   assert.equal(s.projects.length, 1);

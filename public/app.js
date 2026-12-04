@@ -3462,7 +3462,7 @@
   }
   function editFile(p, s, f0) {
     var isNew = !f0;
-    var d = f0 ? JSON.parse(JSON.stringify(f0)) : { id: uid(), name: "", link: "", kind: "Received file", from: "Client", loop: "Received", owner: "", due: "", note: "", drive: { fileId: "", status: "Linked", syncedAt: "", error: "" }, created: Date.now(), updated: Date.now() };
+    var d = f0 ? JSON.parse(JSON.stringify(f0)) : { id: uid(), name: "", link: "", previewMarkdown: "", kind: "Received file", from: "Client", loop: "Received", owner: "", due: "", note: "", drive: { fileId: "", status: "Linked", syncedAt: "", error: "" }, created: Date.now(), updated: Date.now() };
     sideDrawer(isNew ? "Add a file or output" : d.name, function (body, close) {
       body.appendChild(fld("Name", txtIn(d.name, "Sommaire dossier 71864-1", function (v) { d.name = v; })));
       var r = el("div", "fld two");
@@ -3476,9 +3476,30 @@
       r2.appendChild(fld("Due", txtIn(d.due, "", function (v) { d.due = v; }, "date")));
       body.appendChild(r2);
       body.appendChild(fld("Note", areaIn(d.note, "", function (v) { d.note = v; }, 2)));
+      body.appendChild(fld("Preview for the team", areaIn(d.previewMarkdown || "", "- Issue: what happened\n  - Source: document and page\n  - Follow-up: what to fix", function (v) { d.previewMarkdown = v; }, 10), "Use short Markdown bullets. Add screenshots where they belong in the preview."));
+      var images = el("input"); images.type = "file"; images.accept = "image/png,image/jpeg"; images.multiple = true;
+      body.appendChild(fld("Add preview images", images, "PNG or JPEG, up to 8 MB each. Images are stored privately in the wiki."));
+      var uploadStatus = el("p", "zmuted"); body.appendChild(uploadStatus);
       var extra = [];
       if (!isNew) { var del = el("button", "btn ghost danger", "Remove"); del.onclick = function () { askConfirm("Remove “" + d.name + "” from this session?", "The file itself stays in Drive.", { danger: true, ok: "Remove" }).then(function (y) { if (!y) return; s.files = s.files.filter(function (x) { return x.id !== d.id; }); touchPilot(p); close(); render(); save(); }); }; extra.push(del); }
-      body.appendChild(drawerActs(function () { if (!d.name.trim()) return; d.name = d.name.trim(); d.updated = Date.now(); if (isNew) s.files = (s.files || []).concat([d]); else Object.assign(f0, d); touchPilot(p); close(); render(); save(); }, close, extra));
+      body.appendChild(drawerActs(async function () {
+        if (!d.name.trim()) return;
+        try {
+          var picked = Array.prototype.slice.call(images.files || []);
+          for (var i = 0; i < picked.length; i++) {
+            var file = picked[i];
+            if (file.size > 8388608) throw Error(file.name + " exceeds 8 MB.");
+            uploadStatus.textContent = "Saving image " + (i + 1) + " of " + picked.length + "…";
+            var response = await fetch("/api/kb/assets", { method: "POST", headers: { "Content-Type": file.type, "X-Filename": file.name }, body: file });
+            var result = await response.json();
+            if (!response.ok || !/^\/api\/kb\/assets\/img_[a-zA-Z0-9-]+$/.test(result.url || "")) throw Error(result.error || "Could not save image.");
+            d.previewMarkdown = (d.previewMarkdown || "").trimEnd() + "\n\n![" + file.name.replace(/[\[\]]/g, "") + "](" + result.url + ")";
+          }
+          d.name = d.name.trim(); d.updated = Date.now();
+          if (isNew) s.files = (s.files || []).concat([d]); else Object.assign(f0, d);
+          touchPilot(p); close(); render(); save();
+        } catch (error) { uploadStatus.textContent = error.message || "Could not save preview."; }
+      }, close, extra));
     }, { eyebrow: "SESSION FILE" });
   }
   function fileRow(p, s, f) {
@@ -7881,6 +7902,27 @@
     if (sel) split.appendChild(zMeetingPanel(p, sel));
     body.appendChild(split);
   }
+  function zMeetingFilePreview(markdown) {
+    var wrap = el("div", "zmeetingpreview");
+    var lines = String(markdown || "").replace(/\r\n?/g, "\n").split("\n"), chunk = [];
+    function flush() {
+      if (!chunk.length) return;
+      var section = el("div", "zmeetingpreviewtext");
+      section.innerHTML = mdToHtml(chunk.join("\n"));
+      wrap.appendChild(section); chunk = [];
+    }
+    lines.forEach(function (line) {
+      var match = /^\s*!\[([^\]]*)\]\((\/api\/kb\/assets\/img_[a-zA-Z0-9-]+)\)\s*$/.exec(line);
+      if (!match) { chunk.push(line); return; }
+      flush();
+      var figure = el("figure", "zmeetingfigure"), img = el("img");
+      img.src = match[2]; img.alt = match[1] || "Meeting evidence image"; img.loading = "lazy";
+      figure.appendChild(img);
+      if (match[1]) figure.appendChild(el("figcaption", "zmuted", match[1]));
+      wrap.appendChild(figure);
+    });
+    flush(); return wrap;
+  }
   function zMeetingPanel(p, s) {
     var pn = el("aside", "zsplitside");
     pn.appendChild(zBack("Back to meetings", function () { goPilot(p, "meetings"); }));
@@ -7888,6 +7930,11 @@
     ptop.appendChild(el("h2", "zh2", s.title || s.purpose || "Meeting"));
     ptop.appendChild(zEditMeetingBtn(p, s));
     pn.appendChild(ptop);
+    pn.appendChild(zBtn("Copy meeting link", "link", "", function () {
+      var url = location.origin + location.pathname + "#/pilots/" + encodeURIComponent(p.id) + "/meetings/-/" + encodeURIComponent(s.id);
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(function () { toast("Meeting link copied."); }, function () { window.prompt("Copy meeting link", url); });
+      else window.prompt("Copy meeting link", url);
+    }));
     var meta = [zLongDate(s.date), s.time, s.participants].filter(Boolean).join("  ·  ");
     pn.appendChild(el("p", "zmuted", meta));
     var pills = el("div", "zpillrow"); pills.appendChild(quietPill(s.stage, STAGE_CLASS[s.stage])); if (s.draft) pills.appendChild(quietPill("draft", "st-feature-flag")); var cp = calendarPill(p, s); if (cp) pills.appendChild(cp); pn.appendChild(pills);
@@ -7927,6 +7974,27 @@
     if (s.doc && s.doc.fileId) rr.appendChild(zLinkBtn("Meeting document", "doc", "", "https://docs.google.com/document/d/" + s.doc.fileId + "/edit"));
     if (!rr.children.length) rr.appendChild(el("p", "zmuted", "Nothing linked yet."));
     pn.appendChild(rr);
+
+    pn.appendChild(el("h3", "zh3", "Files and outputs"));
+    var linkedFiles = (s.files || []).filter(function (f) { return f.link || f.previewMarkdown; });
+    if (!linkedFiles.length) pn.appendChild(el("p", "zmuted", "No files linked to this meeting yet."));
+    else linkedFiles.forEach(function (f) {
+      var row = el("div", "zmeetingfile");
+      var info = el("div");
+      info.appendChild(el("b", null, f.name || "Untitled file"));
+      info.appendChild(el("span", "zmuted", f.kind || "File"));
+      row.appendChild(info);
+      if (f.previewMarkdown) {
+        var preview = el("div", "zmeetingpreviewhost");
+        row.appendChild(zBtn("Preview", "doc", "", function () {
+          if (preview.childNodes.length) { preview.replaceChildren(); return; }
+          preview.appendChild(zMeetingFilePreview(f.previewMarkdown));
+        }));
+        row.appendChild(preview);
+      }
+      if (f.link) row.appendChild(zLinkBtn("Open or download original", "arrowR", "", f.link));
+      pn.appendChild(row);
+    });
 
     var as = p.actions.filter(function (a) { return a.links && a.links.session === s.id; });
     pn.appendChild(el("h3", "zh3", "Follow-ups"));
